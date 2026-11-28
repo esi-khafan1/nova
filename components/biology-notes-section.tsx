@@ -55,7 +55,7 @@ export function BiologyNotesSection({ catalog = null }: { catalog?: BiologyCatal
         {catalog === null ? <div className="biology-notes-empty" role="status">فهرست جزوه‌ها فعلاً در دسترس نیست؛ دوباره تلاش کن.</div> : products.length ? <div className="biology-notes-products">{products.map(item => <article className="biology-note-card" key={item.id}>
           <div className="biology-note-cover">{item.coverUrl ? <img src={item.coverUrl} alt="" /> : <span>زیست نووا</span>}</div>
           <h4>{item.title}</h4><p>قیمت: {item.price.toLocaleString("en-US")} تومان</p>
-          {catalog.remaining > 0 && <p>قیمت احتمالی با تخفیف: {Math.round(item.price * 0.6).toLocaleString("en-US")} تومان</p>}
+          {catalog.remaining > 0 && <p>قیمت با تخفیف ۴۰٪: {Math.round(item.price * 0.6).toLocaleString("en-US")} تومان</p>}
           <Link href={`/dashboard/student/biology-notes/buy?note=${encodeURIComponent(item.id)}`}>مشاهده و خرید ←</Link>
         </article>)}</div> : <div className="biology-notes-empty">هنوز جزوه‌ای برای این پایه منتشر نشده است.</div>}
       </div>}
