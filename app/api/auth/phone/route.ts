@@ -6,7 +6,7 @@ import { isTrustedAuthOrigin } from "@/lib/auth-origin";
 import { safeReturnPath } from "@/lib/return-path";
 export const dynamic="force-dynamic";
 const pendingCookie="nova_phone_pending";
-const actions=["signup","verify","signin","link","verify-link","resend"];
+const actions=["signup","verify","signin","link","verify-link","resend","forgot","forgot-verify"];
 export async function POST(request:NextRequest){
  const reply=(status:number,message:string)=>NextResponse.json({ok:status===200,message},{status,headers:{"Cache-Control":"no-store"}});
  try{
@@ -25,6 +25,28 @@ export async function POST(request:NextRequest){
   if(body.action!=="signin"&&process.env.PHONE_SIGNUP_ENABLED!=="true")return reply(503,"ثبت‌نام و اتصال شماره فعلاً در دسترس نیست؛ کمی بعد تلاش کن.");
   const client=await createClient();
   if(body.action!=='signin'&&!phone)return reply(400,'شماره تلفن همراه معتبر وارد کن.');
+  if(body.action==='forgot'){
+   // Never reveals whether the number has an account: the reply is the same
+   // either way, and shouldCreateUser:false never makes a new user.
+   const {error}=await client.auth.signInWithOtp({phone:phone!,options:{shouldCreateUser:false,channel:'sms'}});
+   if(error?.status===429)return reply(429,'برای دریافت کد جدید کمی صبر کن.');
+   const response=reply(200,'اگر این شماره حساب داشته باشد، کد تأیید پیامک می‌شود.');
+   response.cookies.set(pendingCookie,`forgot:${phone}`,{httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production',path:'/api/auth/phone',maxAge:600});
+   return response;
+  }
+  if(body.action==='forgot-verify'){
+   if(typeof body.token!=='string'||!/^\d{6}$/.test(body.token))return reply(400,"کد شش‌رقمی را وارد کن.");
+   if(request.cookies.get(pendingCookie)?.value!==`forgot:${phone}`)return reply(400,"ابتدا دریافت کد را بزن.");
+   if(typeof body.password!=='string'||body.password.length<8||body.password.length>128||!isEnglishPasswordInput(body.password))return reply(400,"رمز جدید باید بین ۸ تا ۱۲۸ کاراکتر و با صفحه‌کلید انگلیسی باشد.");
+   const {data,error}=await client.auth.verifyOtp({phone:phone!,token:body.token,type:'sms'});
+   if(error||!data.session||normalizeMobile(data.user?.phone)!==phone)return reply(400,"کد صحیح نیست یا منقضی شده است.");
+   const {error:updateError}=await client.auth.updateUser({password:body.password});
+   if(updateError&&updateError.code!=='same_password'){
+    await client.auth.signOut({scope:'local'});
+    return reply(400,"ذخیرهٔ رمز انجام نشد؛ دوباره کد بگیر و رمز دیگری انتخاب کن.");
+   }
+   const response=reply(200,"رمز جدید ذخیره شد.");response.cookies.delete(pendingCookie);return response;
+  }
   const link=body.action==='link'||body.action==='verify-link';
   let currentId:string|undefined;
   if(link){const {data:{user},error}=await client.auth.getUser();if(error||!user)return reply(401,"ابتدا وارد حساب خودت شو.");currentId=user.id;if(body.action==='link'&&user.phone_confirmed_at&&user.phone)return reply(409,'این حساب از قبل شمارهٔ تأییدشده دارد.');}

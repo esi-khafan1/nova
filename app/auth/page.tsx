@@ -16,7 +16,7 @@ export default async function AuthPage({
 }) {
   const params = await searchParams;
   const resetting = params.mode === "reset" && validConfirmationHash((await cookies()).get(recoveryCookie)?.value);
-  const initialMode = resetting ? "reset" : params.mode === "signup" ? "signup" : "signin";
+  const initialMode = resetting ? "reset" : params.mode === "signup" ? "signup" : params.mode === "forgot" ? "forgot" : "signin";
 
   const returnTo = safeReturnPath(params.next ?? (await cookies()).get("nova_course_return")?.value);
   const { user } = await getRequestUser();

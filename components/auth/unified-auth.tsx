@@ -9,7 +9,7 @@ import { isEnglishPasswordInput, englishPasswordMessage } from "@/lib/password-i
 import { saveRecoveredPassword } from "@/app/auth/recovery/actions";
 import { englishPhoneMessage, isEnglishMobileInput, normalizeMobile } from "@/lib/phone-auth";
 
-type AuthMode = "signin" | "signup" | "reset";
+type AuthMode = "signin" | "signup" | "reset" | "forgot";
 type SignupRecoveryHint = "existing" | "uncertain" | null;
 class PhoneRequestError extends Error {
   constructor(message: string, readonly status: number | null) { super(message); }
@@ -63,7 +63,7 @@ export function UnifiedAuth({ initialMode, returnTo = "/dashboard", initialMessa
     if(!challenge||loading)return;
     if(Date.now()<resendAt){setMessage('برای کد جدید یک دقیقه صبر کن.');return;}
     setLoading(true);
-    try{await phoneRequest({action:'resend',phone:challenge});setResendAt(Date.now()+60000);setMessage('کد جدید ارسال شد.');}
+    try{await phoneRequest({action:mode==='forgot'?'forgot':'resend',phone:challenge});setResendAt(Date.now()+60000);setMessage('کد جدید ارسال شد.');}
     catch(error){setMessage(error instanceof Error?error.message:'ارسال انجام نشد.');}finally{setLoading(false);}
   }
   function changePhone(value: string) {
@@ -96,6 +96,30 @@ export function UnifiedAuth({ initialMode, returnTo = "/dashboard", initialMessa
     setSignupRecoveryHint(null);
     setSuccess(false);
     window.history.replaceState(null, "", `/auth?mode=${nextMode}&next=${encodeURIComponent(destination)}`);
+  }
+
+  async function submitForgot(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");setSuccess(false);
+    if (!challenge) {
+      if (phoneError || (normalizeMobile(phoneValue) && !isEnglishMobileInput(phoneValue))) return setPhoneError(englishPhoneMessage);
+      if (!isEnglishMobileInput(phoneValue)) return setMessage("شماره تلفن همراه معتبر وارد کن.");
+      if (Date.now() < resendAt) return setMessage("برای دریافت کد جدید یک دقیقه صبر کن.");
+      setLoading(true);
+      try {
+        await phoneRequest({ action: "forgot", phone: phoneValue });
+        setChallenge(normalizeMobile(phoneValue)); setResendAt(Date.now() + 60000); setSuccess(true);
+        setMessage("اگر این شماره در نووا حساب داشته باشد، کد تأیید پیامک می‌شود. کد و رمز جدید را وارد کن.");
+      } catch (error) { setMessage(error instanceof Error ? error.message : "ارسال کد انجام نشد."); }
+      finally { setLoading(false); }
+      return;
+    }
+    if (!/^\d{6}$/.test(otp)) return setMessage("کد شش‌رقمی را وارد کن.");
+    if (passwordError || !isEnglishPasswordInput(passwordValue)) return setPasswordError(englishPasswordMessage);
+    if (passwordValue.length < 8 || passwordValue.length > 128) return setMessage("رمز جدید باید بین ۸ تا ۱۲۸ کاراکتر باشد.");
+    setLoading(true);
+    try { await phoneRequest({ action: "forgot-verify", phone: challenge, token: otp, password: passwordValue }); window.location.assign(destination); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "کد تأیید نشد."); setLoading(false); }
   }
 
   async function submitSignIn(event: FormEvent<HTMLFormElement>) {
@@ -204,11 +228,11 @@ export function UnifiedAuth({ initialMode, returnTo = "/dashboard", initialMessa
           <section className="nova-auth-form-panel" aria-labelledby="nova-auth-title">
             <div className="nova-auth-heading">
               <span className="nova-auth-eyebrow"><i aria-hidden="true" /> حساب کاربری نووا</span>
-              <h1 id="nova-auth-title">{mode === "reset" ? "رمز جدیدت را تعیین کن" : mode === "signin" ? "خوش برگشتی!" : "قدم اول، با تو"}</h1>
-              <p>{mode === "reset" ? "رمز جدیدت را وارد کن تا مستقیم وارد پنل شوی." : mode === "signin" ? "با شماره تلفن همراه و رمز عبورت وارد شو." : "حسابت را بساز؛ مسیر مناسب خودت را پیدا کن."}</p>
+              <h1 id="nova-auth-title">{mode === "reset" ? "رمز جدیدت را تعیین کن" : mode === "forgot" ? "فراموشی رمز عبور" : mode === "signin" ? "خوش برگشتی!" : "قدم اول، با تو"}</h1>
+              <p>{mode === "reset" ? "رمز جدیدت را وارد کن تا مستقیم وارد پنل شوی." : mode === "forgot" ? "شماره‌ات را وارد کن؛ با کد پیامکی رمز جدید بگذار." : mode === "signin" ? "با شماره تلفن همراه و رمز عبورت وارد شو." : "حسابت را بساز؛ مسیر مناسب خودت را پیدا کن."}</p>
             </div>
 
-            {mode !== "reset" && <div className="nova-auth-tabs" role="tablist" aria-label="انتخاب ورود یا ثبت‌نام">
+            {mode !== "reset" && mode !== "forgot" && <div className="nova-auth-tabs" role="tablist" aria-label="انتخاب ورود یا ثبت‌نام">
               {(["signin", "signup"] as const).map((tabMode) => (
                 <button key={tabMode} id={`auth-tab-${tabMode}`} className={mode === tabMode ? "active" : ""} type="button" role="tab" aria-selected={mode === tabMode} aria-controls="auth-form-panel" tabIndex={mode === tabMode ? 0 : -1} disabled={loading}
                   onClick={() => changeMode(tabMode)}
@@ -235,8 +259,8 @@ export function UnifiedAuth({ initialMode, returnTo = "/dashboard", initialMessa
               </div>
             )}
 
-            <div id="auth-form-panel" role={mode === "reset" ? undefined : "tabpanel"} aria-labelledby={mode === "reset" ? "nova-auth-title" : `auth-tab-${mode}`}>
-              <form key={mode} onSubmit={mode === "signup" && challenge ? verifyPhone : mode === "reset" ? submitReset : mode === "signin" ? submitSignIn : submitSignUp} noValidate aria-busy={loading}>
+            <div id="auth-form-panel" role={mode === "reset" || mode === "forgot" ? undefined : "tabpanel"} aria-labelledby={mode === "reset" || mode === "forgot" ? "nova-auth-title" : `auth-tab-${mode}`}>
+              <form key={mode} onSubmit={mode === "forgot" ? submitForgot : mode === "signup" && challenge ? verifyPhone : mode === "reset" ? submitReset : mode === "signin" ? submitSignIn : submitSignUp} noValidate aria-busy={loading}>
                 {mode === "signup" && <div className="nova-auth-field">
                   <label htmlFor="signup-name">نام و نام خانوادگی</label>
                   <div className="nova-auth-input-wrap"><span className="nova-auth-input-icon"><AuthIcon name="account" /></span><input id="signup-name" name="fullName" readOnly={!!challenge || loading} placeholder="مثلاً: علی رضایی" autoComplete="name" required /></div>
@@ -247,17 +271,19 @@ export function UnifiedAuth({ initialMode, returnTo = "/dashboard", initialMessa
                   <small className="nova-auth-input-help" id={`${mode}-phone-help`}>شماره را با اعداد انگلیسی وارد کن.</small>
                   {phoneError && <p id={`${mode}-phone-error`} role="alert" className="nova-auth-input-error">{phoneError}</p>}
                 </div>}
-                <div className="nova-auth-field">
-                  <label htmlFor={`${mode}-password`}>{mode === "reset" ? "رمز عبور جدید" : "رمز عبور"}</label>
-                  <div className="nova-auth-input-wrap nova-auth-password"><input id={`${mode}-password`} name="password" value={passwordValue} readOnly={!!challenge || loading} maxLength={128} onChange={event => changePassword(event.target.value)} aria-invalid={!!passwordError} aria-describedby={`${mode}-password-help${passwordError ? ` ${mode}-password-error` : ""}`} autoCapitalize="none" autoCorrect="off" spellCheck={false} type={showPassword ? "text" : "password"} dir="ltr" placeholder={mode === "signin" ? "رمز عبورت را وارد کن" : "حداقل ۸ کاراکتر"} autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} required /><button type="button" className="nova-auth-reveal" aria-label={showPassword ? "پنهان‌کردن رمز عبور" : "نمایش رمز عبور"} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}><AuthIcon name={showPassword ? "eyeOff" : "eye"} /></button></div>
+                {(mode !== "forgot" || challenge) && <div className="nova-auth-field">
+                  <label htmlFor={`${mode}-password`}>{mode === "reset" || mode === "forgot" ? "رمز عبور جدید" : "رمز عبور"}</label>
+                  <div className="nova-auth-input-wrap nova-auth-password"><input id={`${mode}-password`} name="password" value={passwordValue} readOnly={(mode !== "forgot" && !!challenge) || loading} maxLength={128} onChange={event => changePassword(event.target.value)} aria-invalid={!!passwordError} aria-describedby={`${mode}-password-help${passwordError ? ` ${mode}-password-error` : ""}`} autoCapitalize="none" autoCorrect="off" spellCheck={false} type={showPassword ? "text" : "password"} dir="ltr" placeholder={mode === "signin" ? "رمز عبورت را وارد کن" : "حداقل ۸ کاراکتر"} autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} required /><button type="button" className="nova-auth-reveal" aria-label={showPassword ? "پنهان‌کردن رمز عبور" : "نمایش رمز عبور"} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}><AuthIcon name={showPassword ? "eyeOff" : "eye"} /></button></div>
                   <small className="nova-auth-input-help" id={`${mode}-password-help`}>رمز عبور را با کیبورد انگلیسی وارد کن.</small>
-                </div>
-                {mode === 'signup' && challenge && <div className="nova-auth-field"><label htmlFor="signup-code">کد تأیید شماره</label><div className="nova-auth-input-wrap"><input id="signup-code" value={otp} onChange={event=>setOtp(event.target.value.replace(/[^0-9]/g,''))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6} autoFocus required /></div><div className="nova-auth-code-actions"><button type="button" disabled={loading} onClick={()=>{setChallenge(null);setOtp('');setSuccess(false);setMessage('شماره را اصلاح کن یا پس از یک دقیقه دوباره دریافت کد را بزن.');}}>اصلاح شماره</button><button type="button" disabled={loading} onClick={resendCode}>دریافت کد جدید</button></div></div>}
+                </div>}
+                {(mode === 'signup' || mode === 'forgot') && challenge && <div className="nova-auth-field"><label htmlFor="signup-code">کد تأیید شماره</label><div className="nova-auth-input-wrap"><input id="signup-code" value={otp} onChange={event=>setOtp(event.target.value.replace(/[^0-9]/g,''))} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6} autoFocus required /></div><div className="nova-auth-code-actions"><button type="button" disabled={loading} onClick={()=>{setChallenge(null);setOtp('');setSuccess(false);setMessage('شماره را اصلاح کن یا پس از یک دقیقه دوباره دریافت کد را بزن.');}}>اصلاح شماره</button><button type="button" disabled={loading} onClick={resendCode}>دریافت کد جدید</button></div></div>}
                 {passwordError && <p id={`${mode}-password-error`} role="alert" className="nova-auth-message">{passwordError}</p>}
                 <button className="nova-auth-submit" type="submit" disabled={loading || (mode === "signup" && !phoneSignup)}>
-                  <span>{mode === "reset" ? (loading ? "در حال ذخیره..." : "ورود با رمز جدید") : loading ? mode === "signin" ? "در حال ورود..." : "در حال ساخت حساب..." : mode === "signin" ? "ورود با شماره تلفن همراه" : challenge ? "تأیید کد و ورود" : "دریافت کد"}</span><AuthIcon name={success && mode === "signup" ? "check" : "arrow"} />
+                  <span>{mode === "reset" ? (loading ? "در حال ذخیره..." : "ورود با رمز جدید") : mode === "forgot" ? (loading ? "لطفاً صبر کن..." : challenge ? "ذخیرهٔ رمز جدید و ورود" : "دریافت کد تأیید") : loading ? mode === "signin" ? "در حال ورود..." : "در حال ساخت حساب..." : mode === "signin" ? "ورود با شماره تلفن همراه" : challenge ? "تأیید کد و ورود" : "دریافت کد"}</span><AuthIcon name={success && mode === "signup" ? "check" : "arrow"} />
                 </button>
               </form>
+              {mode === "signin" && <button type="button" className="nova-auth-forgot" disabled={loading} onClick={() => changeMode("forgot", true)}>رمز عبورت را فراموش کرده‌ای؟</button>}
+              {mode === "forgot" && <button type="button" className="nova-auth-forgot" disabled={loading} onClick={() => changeMode("signin", true)}>بازگشت به ورود</button>}
             </div>
             {mode === "signup" && <div className="nova-auth-footnote"><AuthIcon name="shield" /><span>شماره‌ات را با کد پیامکی تأیید کن؛ سپس مستقیم وارد حسابت می‌شوی.</span></div>}
           </section>
