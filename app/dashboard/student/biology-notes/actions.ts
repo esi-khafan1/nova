@@ -24,3 +24,10 @@ export async function submitBiologyReceipt(fd:FormData){
  if(error){await bucket.remove([path]);return fail();}
  revalidatePath('/');revalidatePath('/dashboard/admin/registrations');revalidatePath('/dashboard/student/biology-notes');redirect('/dashboard/student/biology-notes?submitted=1');
 }
+export async function applyBiologyCode(fd:FormData){
+ const {supabase}=await requireProfile(['student'],true);const id=String(fd.get('order')??'');const code=String(fd.get('code')??'').slice(0,40);
+ if(!uuid.test(id))redirect('/dashboard/student/biology-notes?error=reserve');
+ const {data,error}=await supabase.rpc('biology_apply_code',{target_order:id,code});
+ if(error)redirect(`/dashboard/student/biology-notes?order=${id}&error=receipt`);
+ revalidatePath('/');redirect(`/dashboard/student/biology-notes?order=${id}&code=${data?.status==='ok'?'ok':'bad'}`);
+}

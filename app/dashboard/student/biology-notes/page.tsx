@@ -9,7 +9,7 @@ export default async function MyBiologyNotes({searchParams}:{searchParams:Promis
  <section className="bn-hero"><div><span className="bn-eyebrow">کتابخانه من</span><h1>جزوه‌های زیست نووا</h1><p>وضعیت سفارش‌ها و جزوه‌هایی که خریده‌ای را اینجا ببین.</p></div><Link href="/#biology-notes">مشاهده جزوه‌ها ←</Link></section>
  {params.submitted&&<p className="bn-alert ok" role="status">فیش ارسال شد و پس از بررسی مدیر نتیجه در همین صفحه نمایش داده می‌شود.</p>}
  {params.error&&<p className="bn-alert err" role="alert">عملیات انجام نشد؛ ممکن است رزرو منقضی شده باشد. اگر وجه واریز کرده‌ای، پیش از تلاش دوباره با پشتیبانی تماس بگیر.</p>}
- {reservation&&<><BnSteps current={2}/><BiologyReservation order={reservation}/></>}
+ {reservation&&<><BnSteps current={2}/><BiologyReservation order={reservation} codeStatus={params.code}/></>}
  <div className="bn-section-title"><h2>سفارش‌های من</h2>{orders.length>0&&<span>{orders.length} سفارش</span>}</div>
  {error||!Array.isArray(data)?<p className="bn-alert err" role="alert">دریافت وضعیت سفارش‌ها انجام نشد.</p>:orders.length?<div className="bn-list">{orders.map(o=>{const [tone,label]=statusView[o.status]??statusView.reserved;return <article key={o.id} className="bn-item">
   <div className="bn-item-head"><h3>{o.title}</h3><BnBadge tone={tone}>{label}</BnBadge></div>
