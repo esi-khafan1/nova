@@ -47,7 +47,6 @@ export function BiologyNoteEditor({item,uploader}:{item?:EditableBiologyNote;upl
  <label>پایه <select name="grade" defaultValue={item?.grade??10}><option value="10">دهم</option><option value="11">یازدهم</option><option value="12">دوازدهم</option></select></label>
  <label>تصویر جلد <input type="file" name="cover" accept="image/jpeg,image/png,image/webp" required={!item}/><small> JPG، PNG یا WebP، حداکثر 5 مگابایت{item?'؛ برای حفظ تصویر فعلی خالی بگذار':''}</small></label>
  <label>فایل جزوه <input type="file" name="pdf" accept="application/pdf" required={!item}/><small> PDF، حداکثر 50 مگابایت{item?'؛ برای حفظ فایل فعلی خالی بگذار':''}</small></label>
- <label><input type="checkbox" name="published" defaultChecked={item?.published}/> نمایش پس از تعیین قیمت توسط سوپرادمین</label>
  {error&&<p role="alert">{error}</p>}{saved&&<p role="status">جزوه ذخیره شد.</p>}<button className="button" type="submit" disabled={busy}>{busy?'در حال بارگذاری و ذخیره…':'ذخیره جزوه'}</button>
  </form>;
 }

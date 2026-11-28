@@ -31,6 +31,8 @@ const {act} = React;
  const root=createRoot(document.getElementById('root'));
  const item={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',title:'جزوه تست',grade:10,cover_path:'cover',has_pdf:true,published:false,price:null};
  await act(async()=>root.render(React.createElement(mod.exports.BiologyNoteEditor,{item,uploader:'123'})));
+ assert.equal(document.querySelector('input[type=checkbox]'),null);
+ assert.doesNotMatch(document.querySelector('form').textContent,/سوپرادمین/);
  async function submit(){await act(async()=>{document.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));});}
  await submit();
  assert.match(document.querySelector('[role=status]').textContent,/جزوه ذخیره شد/);
