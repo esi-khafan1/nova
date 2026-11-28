@@ -1,0 +1,34 @@
+const assert = require('node:assert/strict');
+const {JSDOM} = require('jsdom');
+const esbuild = require('esbuild');
+const React = require('react');
+const {createRoot} = require('react-dom/client');
+const {act} = React;
+
+(async () => {
+  const dom = new JSDOM('<!doctype html><html><body><main class="landing-v2d"><div id="root"></div></main></body></html>', {url:'https://example.test/'});
+  Object.assign(global, {window:dom.window, self:dom.window, document:dom.window.document, IS_REACT_ACT_ENVIRONMENT:true, requestAnimationFrame:cb=>cb()});
+  const compiled = await esbuild.build({entryPoints:['components/biology-notes-section.tsx'],bundle:true,write:false,format:'cjs',platform:'node',jsx:'automatic',external:['react','react/jsx-runtime']});
+  const mod = {exports:{}};new Function('module','exports','require',compiled.outputFiles[0].text)(mod,mod.exports,require);
+  const root = createRoot(document.getElementById('root'));
+  await act(async()=>root.render(React.createElement(mod.exports.BiologyNotesSection)));
+  assert.ok(document.querySelector('.biology-notes-feature'));
+  assert.equal(document.querySelector('.biology-notes-catalog'), null);
+  const grades=[...document.querySelectorAll('.biology-notes-grades button')];
+  assert.deepEqual(grades.map(b=>b.textContent),['دهم','یازدهم','دوازدهم']);
+  await act(async()=>grades[1].click());
+  assert.equal(document.querySelector('.biology-notes-feature'), null);
+  assert.equal(document.querySelector('.biology-notes-catalog h3').textContent,'جزوه‌های زیست یازدهم');
+  assert.match(document.querySelector('.biology-notes-empty').textContent,/فعلاً در دسترس نیست/);
+  await act(async()=>document.querySelector('.biology-notes-catalog-head button').click());
+  assert.ok(document.querySelector('.biology-notes-feature'));
+  assert.equal(document.querySelector('.biology-notes-catalog'),null);
+  const sample={remaining:2,items:[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',title:'نمونه',grade:11,price:100000,coverUrl:null}]};
+  await act(async()=>root.render(React.createElement(mod.exports.BiologyNotesSection,{catalog:sample})));
+  await act(async()=>[...document.querySelectorAll('.biology-notes-grades button')][1].click());
+  assert.match(document.querySelector('.biology-note-card').textContent,/نمونه/);
+  assert.match(document.querySelector('.biology-note-card').textContent,/60,000/);
+  assert.match(document.querySelector('.biology-notes-offer').textContent,/2 جای تخفیف/);
+  await act(async()=>root.unmount());
+  console.log('biology notes selection and honest unavailable state: PASS');
+})().catch(error=>{console.error(error);process.exit(1)});

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StudentPlanningPanel } from "@/components/dashboard/student-planning-panel";
 import { StudentDashboardRefresh } from "@/components/dashboard/student-dashboard-refresh";
@@ -53,6 +54,7 @@ export default async function StudentDashboard() {
   const dailyNotes = active && !failed ? loaded.dailyNotes : [];
   return <DashboardShell role="student" name={profile.full_name}>
     {!profile.full_name?.trim() && <StudentNameForm/>}
+    <section className="portal-card"><h2>جزوه‌های من</h2><p>وضعیت درخواست‌ها و جزوه‌های تأییدشده را اینجا ببین.</p><Link href="/dashboard/student/biology-notes" className="button button-secondary">ورود به جزوه‌های من</Link></section>
     <StudentServiceNotice status={profile.registration_status} grade={profile.grade} studyField={profile.study_field}/>
     {completionIssue && <StudentProfileCompletionNotice issue={completionIssue} active={active} focusName={Boolean(account && requiredStudentNameIssue(account.values))}/>}
     <StudentDashboardRefresh currentDate={tehranToday()}/>

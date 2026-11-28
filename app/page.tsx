@@ -2,6 +2,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { LandingHeader } from "@/components/landing-header";
 import { LandingHero } from "@/components/landing-hero";
+import { BiologyNotesSection } from "@/components/biology-notes-section";
+import { parseBiologyCatalog } from "@/lib/biology-notes";
+import "./biology-notes.css";
 import { LandingMotion } from "@/components/landing-motion";
 import { WhyNova } from "@/components/why-nova";
 import { PathFinder, type PathFinderDesign } from "@/components/path-finder";
@@ -38,7 +41,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const magDesign: MagazineDesign = "warm";
   const supabase = await createClient();
   // Independent reads must not pay four cross-region round trips in series.
-  const [{data}, {news,error:newsUnavailable}, {podcasts,error:podcastsUnavailable}, {user}, offers] = await Promise.all([
+  const [{data}, {news,error:newsUnavailable}, {podcasts,error:podcastsUnavailable}, {user}, offers, notesResult] = await Promise.all([
     supabase.from("resources")
       .select("id,title,summary,body,resource_type,subject,published_at")
       .eq("status", "published")
@@ -47,6 +50,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     getPublishedPodcasts(3),
     getRequestUser(),
     loadCourseOffers(),
+    supabase.rpc("biology_public_catalog"),
   ]);
   const latestResources = (data ?? []) as LatestResource[];
 
@@ -84,6 +88,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <WhyNova />
 
       <PathFinder design={pathDesign} initialContext={initialCourseContext} offers={offers} />
+
+      <BiologyNotesSection catalog={notesResult.error ? null : parseBiologyCatalog(notesResult.data, process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")} />
 
       <MagazineLatest resources={latestResources} design={magDesign} />
 

@@ -1,0 +1,9 @@
+import Link from 'next/link';import {requireProfile} from '@/lib/auth';import {reviewBiologyOrder} from '@/app/dashboard/admin/registrations/biology-actions';
+type Row={id:string;student_name:string;phone:string|null;title:string;base_price:number;discount_percent:number;payable:number};
+export async function BiologyOrders(){
+ const {supabase}=await requireProfile(['admin']);const {data,error}=await supabase.rpc('biology_admin_orders');
+ if(error||!Array.isArray(data))return <section className="portal-card"><h2>درخواست‌های جزوه</h2><p role="alert">دریافت درخواست‌های جزوه انجام نشد.</p></section>;
+ if(!data.length)return null;
+ return <section className="portal-card" aria-label="درخواست‌های جزوه"><h2>درخواست‌های جزوه در انتظار بررسی</h2><p>فیش و مبلغ را بررسی کن؛ تأیید تنها دسترسی به این جزوه را فعال می‌کند.</p>{(data as Row[]).map(row=><article className="portal-card" key={row.id}><h3>{row.student_name||'دانش‌آموز'} · {row.title}</h3>{row.phone&&<p dir="ltr">{row.phone}</p>}<p>قیمت اصلی: {row.base_price.toLocaleString('en-US')} تومان · تخفیف {row.discount_percent}٪ · مبلغ واریز: <strong>{row.payable.toLocaleString('en-US')} تومان</strong></p>
+ <p><Link href={`/api/biology-notes/orders/${row.id}/receipt`} target="_blank" rel="noopener">مشاهده فیش</Link></p><form action={reviewBiologyOrder}><input type="hidden" name="id" value={row.id}/><input type="hidden" name="decision" value="approved"/><button className="button">تأیید فیش و دسترسی</button></form><details><summary>رد فیش</summary><form action={reviewBiologyOrder}><input type="hidden" name="id" value={row.id}/><input type="hidden" name="decision" value="rejected"/><label>دلیل رد <textarea name="reason" minLength={5} maxLength={500} required/></label><button className="button button-secondary">ثبت رد فیش</button></form></details></article>)}</section>;
+}

@@ -11,6 +11,7 @@ export default async function ContentManagerPage({searchParams}:{searchParams:Pr
  const page=Math.max(0,Math.min(100000,Math.floor(Number(params.page)||0)));
  const state=["pending","rejected","published","archived"].includes(params.state??"")?params.state!:"pending";
  if(state==="published"||state==="archived")return <DashboardShell role="content_manager" name={profile.full_name}>
+  <section className="portal-card"><Link href="/dashboard/content_manager/biology-notes">مدیریت جزوه‌های زیست نووا</Link></section>
   <section className="portal-heading"><div><span>میز بررسی</span><h1>مدیریت محتوای نووا</h1></div></section>
   <nav className="editorial-tabs" aria-label="وضعیت محتوا">{(["pending","published","rejected","archived"] as const).map(item=><Link key={item} href={`/dashboard/content_manager?state=${item}`} aria-current={state===item?"page":undefined}>{item==="archived"?"بایگانی‌شده":reviewLabels[item]}</Link>)}</nav>
   {params.archived&&<div className="portal-alert success">محتوا بایگانی و از نمایش عمومی خارج شد؛ نسخه‌های ارسالی تغییر نکردند.</div>}
@@ -23,6 +24,7 @@ export default async function ContentManagerPage({searchParams}:{searchParams:Pr
  ]);
  const names=new Map<string,string>((authors.data??[]).map((a:{author_id:string;full_name:string})=>[a.author_id,a.full_name]));
  return <DashboardShell role="content_manager" name={profile.full_name}>
+  <section className="portal-card"><Link href="/dashboard/content_manager/biology-notes">مدیریت جزوه‌های زیست نووا</Link></section>
   <section className="portal-heading"><div><span>میز بررسی</span><h1>مدیریت محتوای نووا</h1><p>مقاله، خبر و پادکست ارسالی مشاورها را بررسی، ویرایش و تأیید یا با دلیل رد کن.</p></div></section>
   <nav className="editorial-tabs" aria-label="وضعیت محتوا">{(["pending","published","rejected","archived"] as const).map(item=><Link key={item} href={`/dashboard/content_manager?state=${item}`} aria-current={state===item?"page":undefined}>{item==="archived"?"بایگانی‌شده":reviewLabels[item]}</Link>)}</nav>
   {params.done&&<div className="portal-alert success">نتیجهٔ بررسی ثبت شد و در پنل مشاور قابل مشاهده است.</div>}

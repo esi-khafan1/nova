@@ -52,9 +52,10 @@ interface PdfViewerProps {
   url: string;
   title?: string;
   className?: string;
+  viewOnly?: boolean;
 }
 
-export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
+export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const pagesContainerRef = useRef<HTMLDivElement>(null);
@@ -72,8 +73,8 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
   // reliable on mobile browsers (especially iOS and Android WebViews).
   const [viewMode, setViewMode] = useState<"native" | "canvas">("native");
   useEffect(() => {
-    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setViewMode("canvas");
-  }, []);
+    if (viewOnly || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setViewMode("canvas");
+  }, [viewOnly]);
 
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -202,7 +203,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
           canvas.height = Math.max(1, Math.round(viewport.height * dpr));
           const ctx = canvas.getContext("2d");
           if (generation !== renderGenerationRef.current) return;
-          if (!ctx) { setError("نمایش PDF در این مرورگر امکان‌پذیر نیست. نمای مرورگر یا دریافت فایل را امتحان کن."); return; }
+          if (!ctx) { setError(viewOnly ? "نمایش PDF در این مرورگر امکان‌پذیر نیست." : "نمایش PDF در این مرورگر امکان‌پذیر نیست. نمای مرورگر یا دریافت فایل را امتحان کن."); return; }
           let task: PdfRenderTask | null = null;
           try {
             task = page.render({ canvasContext: ctx, viewport,
@@ -212,7 +213,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
           } catch (err: unknown) {
             if (generation === renderGenerationRef.current && (err as { name?: string })?.name !== "RenderingCancelledException") {
               console.error("PDF page render error:", err);
-              setError(`نمایش صفحهٔ ${toPersianDigits(pageNum)} انجام نشد. نمای مرورگر یا دریافت فایل را امتحان کن.`);
+              setError(viewOnly ? `نمایش صفحهٔ ${toPersianDigits(pageNum)} انجام نشد.` : `نمایش صفحهٔ ${toPersianDigits(pageNum)} انجام نشد. نمای مرورگر یا دریافت فایل را امتحان کن.`);
             }
           } finally {
             if (task && renderTasksRef.current.get(pageNum) === task) renderTasksRef.current.delete(pageNum);
@@ -233,7 +234,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
         }
       }
     }
-  }, [cancelAllRenderTasks]);
+  }, [cancelAllRenderTasks, viewOnly]);
 
   // Load PDF Document when URL changes
   const loadPdf = useCallback(async () => {
@@ -294,10 +295,10 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
         } catch (pdfErr) {
           if (generation !== loadGenerationRef.current) return;
           console.warn("PDF.js parse warning:", pdfErr);
-          setError("نمایش این فایل در مرورگر انجام نشد. فایل اصلی را مستقیماً باز یا دریافت کن.");
+          setError(viewOnly ? "نمایش این فایل در مرورگر انجام نشد." : "نمایش این فایل در مرورگر انجام نشد. فایل اصلی را مستقیماً باز یا دریافت کن.");
         }
       } else {
-        setError("موتور نمایش PDF در دسترس نیست. فایل اصلی را مستقیماً باز یا دریافت کن.");
+        setError(viewOnly ? "موتور نمایش PDF در دسترس نیست." : "موتور نمایش PDF در دسترس نیست. فایل اصلی را مستقیماً باز یا دریافت کن.");
       }
 
       setLoading(false);
@@ -309,7 +310,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
       setError(message);
       setLoading(false);
     }
-  }, [url, ensurePdfJsLoaded, cancelAllRenderTasks]);
+  }, [url, ensurePdfJsLoaded, cancelAllRenderTasks, viewOnly]);
 
   useEffect(() => {
     loadPdf();
@@ -418,7 +419,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
       {/* Viewer Toolbar */}
       <div className="exam-pdf-toolbar">
         {/* View Mode Switcher (Native vs Canvas) */}
-        <div className="exam-pdf-tools-cluster">
+        {!viewOnly && <div className="exam-pdf-tools-cluster">
           <div className="exam-pdf-view-switch" role="group" aria-label="حالت نمایش دفترچه">
             <button
               type="button"
@@ -440,7 +441,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
               📜 نمای متوالی وب
             </button>
           </div>
-        </div>
+        </div>}
 
         {/* Page Nav (Only in Canvas Mode) */}
         {viewMode === "canvas" && (
@@ -520,7 +521,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
           >
             {isFullscreen ? "✕ خروج" : "⛶ تمام‌صفحه"}
           </button>
-          <a
+          {!viewOnly && <a
             href={blobUrl || url}
             download={title ? `${title}.pdf` : "booklet.pdf"}
             target="_blank"
@@ -529,7 +530,7 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
             title="دانلود یا باز کردن مستقیم فایل PDF"
           >
             دانلود PDF
-          </a>
+          </a>}
         </div>
       </div>
 
@@ -549,20 +550,20 @@ export function PdfViewer({ url, title, className = "" }: PdfViewerProps) {
             <button type="button" className="button" onClick={loadPdf}>
               تلاش مجدد
             </button>
-            <a
+            {!viewOnly && <a
               href={url}
               target="_blank"
               rel="noopener noreferrer"
               className="button secondary"
             >
               باز کردن مستقیم فایل PDF
-            </a>
+            </a>}
           </div>
         </div>
       )}
 
       {/* Native PDF is an optional fallback: some browsers have no inline PDF viewer. */}
-      {!loading && !error && viewMode === "native" && blobUrl && (
+      {!viewOnly && !loading && !error && viewMode === "native" && blobUrl && (
         <div className="exam-pdf-native-wrapper">
           <iframe
             src={blobUrl}
