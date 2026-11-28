@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { BIOLOGY_DISPLAY_CAP, displayDiscountRemaining, type BiologyCatalog } from "@/lib/biology-notes";
 
@@ -11,56 +11,54 @@ const grades: { value: Grade; label: string }[] = [
   { value: 12, label: "دوازدهم" },
 ];
 
-/** Initial catalog shell. No products, prices, availability or checkout are
- * invented while the purchasing and entitlement backend is unfinished. */
 export function BiologyNotesSection({ catalog = null }: { catalog?: BiologyCatalog | null }) {
-  const [grade, setGrade] = useState<Grade | null>(null);
-  const firstGrade = useRef<HTMLButtonElement>(null);
+  const countFor = (g: Grade) => catalog?.items.filter((item) => item.grade === g).length ?? 0;
+  const firstWithNotes = grades.find((g) => countFor(g.value) > 0)?.value ?? 10;
+  const [grade, setGrade] = useState<Grade>(firstWithNotes);
   const selected = grades.find((item) => item.value === grade);
   const products = catalog?.items.filter((item) => item.grade === grade) ?? [];
-
-  function goBack() {
-    setGrade(null);
-    // Focus only after React has restored the grade-selection view.
-    requestAnimationFrame(() => firstGrade.current?.focus());
-  }
+  const shown = catalog ? displayDiscountRemaining(catalog.remaining) : 0;
 
   return <section className="biology-notes-section" id="biology-notes" aria-labelledby="biology-notes-title">
     <div className="container biology-notes-container">
-      <div className="biology-notes-heading">
-        <span className="biology-notes-eyebrow">یادگیری، ساده‌تر از همیشه</span>
-        <h2 id="biology-notes-title">جزوه‌های نووا</h2>
-        <p>منابعی برای همراهی با مسیر یادگیری تو</p>
+      <h2 id="biology-notes-title" className="biology-notes-sr">جزوات زیست‌شناسی نووا</h2>
+      <a href="#biology-notes-shop" className="biology-notes-banner">
+        <picture>
+          <source media="(max-width: 700px)" srcSet="/biology-notes-banner-sm.webp" />
+          <img src="/biology-notes-banner.webp" width={2000} height={668} alt="جزوات زیست‌شناسی نووا؛ تخفیف ۴۰ درصد برای ۱۰۰ نفر اول، خرید از طریق سایت و تلگرام" />
+        </picture>
+      </a>
+
+      <div className="biology-notes-shop" id="biology-notes-shop">
+        <div className="biology-notes-shop-head">
+          <div>
+            <h3>پایه‌ات رو انتخاب کن</h3>
+            <p>جزوه‌های زیست نووا برای هر پایه جدا آماده می‌شوند.</p>
+          </div>
+          {catalog !== null && catalog.items.length > 0 && <div className="biology-notes-live">
+            <strong>{shown > 0 ? <>فقط <b>{shown}</b> جای تخفیف از {BIOLOGY_DISPLAY_CAP} باقی مانده</> : "ظرفیت تخفیف تکمیل شده است"}</strong>
+            {shown > 0 && <span className="biology-notes-meter" aria-hidden="true"><i style={{ width: `${Math.max(4, (shown / BIOLOGY_DISPLAY_CAP) * 100)}%` }} /></span>}
+          </div>}
+        </div>
+
+        <div className="biology-notes-tabs" role="tablist" aria-label="انتخاب پایه">
+          {grades.map((item) => { const c = countFor(item.value); return <button type="button" role="tab" aria-selected={item.value === grade} aria-controls="biology-notes-panel" key={item.value} className={item.value === grade ? "is-active" : undefined} onClick={() => setGrade(item.value)}>
+            <span>{item.label}</span><small>{catalog === null ? "—" : c ? `${c} جزوه` : "به‌زودی"}</small>
+          </button>; })}
+        </div>
+
+        <div className="biology-notes-panel" id="biology-notes-panel" role="tabpanel" aria-live="polite" aria-label={`جزوه‌های زیست ${selected?.label ?? ""}`}>
+          {catalog === null ? <div className="biology-notes-empty" role="status">فهرست جزوه‌ها فعلاً در دسترس نیست؛ دوباره تلاش کن.</div>
+            : products.length ? <div className="biology-notes-products">{products.map(item => <article className="biology-note-card" key={item.id}>
+              <div className="biology-note-cover">{item.coverUrl ? <img src={item.coverUrl} alt="" loading="lazy" /> : <span>زیست نووا</span>}</div>
+              <h4>{item.title}</h4>
+              <div className="biology-note-price">{catalog.remaining > 0 ? <><del>{item.price.toLocaleString("en-US")}</del><strong>{Math.round(item.price * 0.6).toLocaleString("en-US")} <small>تومان</small></strong><em>۴۰٪ تخفیف</em></> : <strong>{item.price.toLocaleString("en-US")} <small>تومان</small></strong>}</div>
+              <span className="biology-note-spacer" />
+              <Link href={`/dashboard/student/biology-notes/buy?note=${encodeURIComponent(item.id)}`}>مشاهده و خرید ←</Link>
+            </article>)}</div>
+            : <div className="biology-notes-empty">جزوه‌های پایهٔ {selected?.label} به‌زودی منتشر می‌شود.</div>}
+        </div>
       </div>
-      {grade === null ? <div className="biology-notes-feature">
-        <div className="biology-notes-copy">
-          <span className="biology-notes-pill">مجموعه اختصاصی نووا</span>
-          <h3>زیست رو با <em>نووا</em><br />بهتر یاد بگیر</h3>
-          <p>جزوه‌های زیست نووا، برای پایه‌ای که تو انتخاب می‌کنی.</p>
-          <p className="biology-notes-label">پایه‌ات رو انتخاب کن</p>
-          <div className="biology-notes-grades" role="group" aria-label="انتخاب پایه">
-            {grades.map((item, index) => <button ref={index === 0 ? firstGrade : undefined} type="button" key={item.value} onClick={() => setGrade(item.value)}>{item.label}</button>)}
-          </div>
-        </div>
-        <div className="biology-notes-visual" aria-hidden="true">
-          <div className="biology-notes-orb" />
-          <div className="biology-notes-book"><strong>زیست</strong><small>مجموعه جزوه‌های نووا</small>
-            <svg viewBox="0 0 100 100" fill="none"><path d="M20 91C32 56 55 31 86 10M29 72C11 67 13 48 16 43c12 1 20 8 21 16M44 52C36 37 43 22 51 18c8 7 9 18 5 27M62 35c2-14 14-19 24-18 0 10-5 20-18 23" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
-            <span>NOVA</span>
-          </div>
-          <span className="biology-notes-spark">✳</span>
-        </div>
-      </div> : <div className="biology-notes-catalog" aria-live="polite">
-        <div className="biology-notes-catalog-head"><div><h3>جزوه‌های زیست {selected?.label}</h3><p>جزوه‌های پایه انتخاب‌شده را اینجا ببین.</p></div><button type="button" onClick={goBack}>← تغییر پایه</button></div>
-        {catalog === null ? <div className="biology-notes-empty" role="status">فهرست جزوه‌ها فعلاً در دسترس نیست؛ دوباره تلاش کن.</div> : products.length ? <div className="biology-notes-products">{products.map(item => <article className="biology-note-card" key={item.id}>
-          <div className="biology-note-cover">{item.coverUrl ? <img src={item.coverUrl} alt="" /> : <span>زیست نووا</span>}</div>
-          <h4>{item.title}</h4>
-          <div className="biology-note-price">{catalog.remaining > 0 ? <><del>{item.price.toLocaleString("en-US")}</del><strong>{Math.round(item.price * 0.6).toLocaleString("en-US")} <small>تومان</small></strong><em>۴۰٪ تخفیف</em></> : <strong>{item.price.toLocaleString("en-US")} <small>تومان</small></strong>}</div>
-          <span className="biology-note-spacer" />
-          <Link href={`/dashboard/student/biology-notes/buy?note=${encodeURIComponent(item.id)}`}>مشاهده و خرید ←</Link>
-        </article>)}</div> : <div className="biology-notes-empty">هنوز جزوه‌ای برای این پایه منتشر نشده است.</div>}
-      </div>}
-      {catalog !== null && catalog.items.length > 0 && (() => { const shown = displayDiscountRemaining(catalog.remaining); return <div className="biology-notes-offer"><strong>تخفیف 40٪ برای {BIOLOGY_DISPLAY_CAP} نفر اول</strong>{shown > 0 && <span className="biology-notes-meter" aria-hidden="true"><i style={{ width: `${Math.max(4, (shown / BIOLOGY_DISPLAY_CAP) * 100)}%` }} /></span>}<span>{shown > 0 ? `فقط ${shown} جای تخفیف باقی مانده است؛ مبلغ نهایی در مرحله خرید رزرو می‌شود.` : "ظرفیت تخفیف تکمیل شده است."}</span></div>; })()}
     </div>
   </section>;
 }

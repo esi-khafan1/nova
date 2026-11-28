@@ -53,3 +53,38 @@
 .landing-v2d .biology-notes-meter i{display:block;height:100%;background:linear-gradient(90deg,#ff861c,#ffad66);border-radius:99px}
 .landing-v2d .biology-notes-grades button.biology-notes-grade-btn:hover{background:#1e5faf;color:#fff;border-color:#1e5faf}
 @media(max-width:700px){.landing-v2d .biology-note-card{display:grid}.landing-v2d .biology-note-card a{margin-top:6px}.landing-v2d .biology-note-card .biology-note-spacer{display:none}}
+
+.landing-v2d .biology-notes-offer{margin:0 0 18px;gap:10px 16px;padding:14px 18px}
+.landing-v2d .biology-notes-offer-badge{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#ff861c;color:#fff;font-weight:900;font-size:14px;box-shadow:0 8px 18px #ff861c40}
+.landing-v2d .biology-notes-offer-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.landing-v2d .biology-notes-offer-text span{font-size:12px;color:#826a5b}
+.landing-v2d .biology-notes-grades button.biology-notes-grade-btn{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:96px;padding:10px 14px}
+.landing-v2d .biology-notes-grade-btn b{font-size:13px}.landing-v2d .biology-notes-grade-btn small{font-size:10px;font-weight:600;opacity:.75}
+.landing-v2d .biology-notes-tabs{display:flex;gap:6px;margin-top:16px;padding:5px;background:#eef5ff;border:1px solid #d6e4f6;border-radius:14px;width:fit-content;max-width:100%}
+.landing-v2d .biology-notes-tabs button{font:inherit;display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#1e5faf;padding:9px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer}
+.landing-v2d .biology-notes-tabs button small{font-size:10px;background:#fff;color:#1e5faf;border-radius:99px;padding:1px 7px;min-width:18px;text-align:center}
+.landing-v2d .biology-notes-tabs button.is-active{background:#1e5faf;color:#fff;box-shadow:0 6px 14px #1e5faf30}
+.landing-v2d .biology-notes-tabs button.is-active small{background:#ff861c;color:#fff}
+.landing-v2d .biology-notes-catalog-head button.biology-notes-back{min-width:0;font-size:11px;padding:8px 12px}
+@media(max-width:700px){.landing-v2d .biology-notes-tabs{width:100%}.landing-v2d .biology-notes-tabs button{flex:1;justify-content:center;padding:9px 6px}.landing-v2d .biology-notes-offer-badge{width:40px;height:40px;font-size:12px}.landing-v2d .biology-notes-meter{max-width:none;flex-basis:100%}}
+
+/* v3: banner + grade tabs */
+.landing-v2d .biology-notes-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.landing-v2d .biology-notes-banner{display:block;border-radius:26px;overflow:hidden;line-height:0;transition:transform .2s}
+.landing-v2d .biology-notes-banner:hover{transform:translateY(-2px)}
+.landing-v2d .biology-notes-banner img{width:100%;height:auto;display:block}
+.landing-v2d .biology-notes-shop{margin-top:22px;border:1px solid #dbe6f4;background:#fff;border-radius:24px;padding:26px 28px}
+.landing-v2d .biology-notes-shop-head{display:flex;justify-content:space-between;align-items:center;gap:14px 24px;flex-wrap:wrap}
+.landing-v2d .biology-notes-shop-head h3{margin:0 0 3px;font-size:20px;color:#103957}
+.landing-v2d .biology-notes-shop-head p{margin:0;font-size:12px;color:#68808b;line-height:2}
+.landing-v2d .biology-notes-live{display:flex;flex-direction:column;gap:7px;min-width:220px;padding:10px 14px;border-radius:14px;background:#fff4ea;border:1px solid #ffd6b3}
+.landing-v2d .biology-notes-live strong{font-size:12px;color:#8a4a12;font-weight:700}
+.landing-v2d .biology-notes-live b{color:#ff6a00;font-size:15px}
+.landing-v2d .biology-notes-live .biology-notes-meter{max-width:none;flex:none;width:100%}
+.landing-v2d .biology-notes-tabs{margin-top:18px}
+.landing-v2d .biology-notes-tabs button{flex-direction:column;gap:1px;padding:8px 22px}
+.landing-v2d .biology-notes-tabs button span{font-size:13px}
+.landing-v2d .biology-notes-tabs button small{background:transparent;padding:0;font-weight:600;opacity:.8}
+.landing-v2d .biology-notes-tabs button.is-active small{background:transparent;color:#ffd2ad;opacity:1}
+.landing-v2d .biology-notes-panel .biology-notes-empty{margin-top:20px}
+@media(max-width:700px){.landing-v2d .biology-notes-banner{border-radius:16px}.landing-v2d .biology-notes-shop{padding:18px 16px;border-radius:18px;margin-top:14px}.landing-v2d .biology-notes-live{width:100%;min-width:0}.landing-v2d .biology-notes-tabs button{padding:8px 4px}}
