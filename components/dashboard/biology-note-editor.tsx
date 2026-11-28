@@ -3,6 +3,7 @@ import {useState,type FormEvent} from 'react';
 import {createClient} from '@/lib/supabase/client';
 import {useRouter} from 'next/navigation';
 import {receiptImageType} from '@/lib/registration';
+import {BnFile} from '@/components/dashboard/biology-ui';
 import {saveBiologyNote} from '@/app/dashboard/content_manager/biology-notes/actions';
 export type EditableBiologyNote={id:string;title:string;grade:number;cover_path:string|null;has_pdf:boolean;published:boolean;price:number|null};
 export function BiologyNoteEditor({item,uploader}:{item?:EditableBiologyNote;uploader:string}){
@@ -41,12 +42,17 @@ export function BiologyNoteEditor({item,uploader}:{item?:EditableBiologyNote;upl
    setError('نتیجه ذخیره دریافت نشد؛ پیش از تکرار، فهرست جزوه‌ها را بررسی کن.');
   }finally{setBusy(false);}
  }
- return <form onSubmit={submit} className="portal-card" style={{display:'grid',gap:12}}>
+ return <form onSubmit={submit} className="bn-form">
  {item&&<input type="hidden" name="id" value={item.id}/>}
- <label>نام جزوه <input name="title" required minLength={2} maxLength={160} defaultValue={item?.title}/></label>
- <label>پایه <select name="grade" defaultValue={item?.grade??10}><option value="10">دهم</option><option value="11">یازدهم</option><option value="12">دوازدهم</option></select></label>
- <label>تصویر جلد <input type="file" name="cover" accept="image/jpeg,image/png,image/webp" required={!item}/><small> JPG، PNG یا WebP، حداکثر 5 مگابایت{item?'؛ برای حفظ تصویر فعلی خالی بگذار':''}</small></label>
- <label>فایل جزوه <input type="file" name="pdf" accept="application/pdf" required={!item}/><small> PDF، حداکثر 50 مگابایت{item?'؛ برای حفظ فایل فعلی خالی بگذار':''}</small></label>
- {error&&<p role="alert">{error}</p>}{saved&&<p role="status">جزوه ذخیره شد.</p>}<button className="button" type="submit" disabled={busy}>{busy?'در حال بارگذاری و ذخیره…':'ذخیره جزوه'}</button>
+ <div className="bn-grid2">
+  <label className="bn-field">نام جزوه <input name="title" required minLength={2} maxLength={160} defaultValue={item?.title} placeholder="مثلاً جزوه زیست دهم – فصل ۱"/></label>
+  <label className="bn-field">پایه <select name="grade" defaultValue={item?.grade??10}><option value="10">دهم</option><option value="11">یازدهم</option><option value="12">دوازدهم</option></select></label>
+ </div>
+ <div className="bn-grid2">
+  <BnFile name="cover" accept="image/jpeg,image/png,image/webp" required={!item} label="تصویر جلد" hint={`JPG، PNG یا WebP، حداکثر 5 مگابایت${item?'؛ برای حفظ تصویر فعلی خالی بگذار':''}`}/>
+  <BnFile name="pdf" accept="application/pdf" required={!item} label="فایل جزوه" hint={`PDF، حداکثر 50 مگابایت${item?'؛ برای حفظ فایل فعلی خالی بگذار':''}`}/>
+ </div>
+ {error&&<p className="bn-alert err" role="alert">{error}</p>}{saved&&<p className="bn-alert ok" role="status">جزوه ذخیره شد.</p>}
+ <div className="bn-actions"><button className="bn-btn" type="submit" disabled={busy}>{busy?'در حال بارگذاری و ذخیره…':item?'ذخیره تغییرات':'ذخیره جزوه'}</button></div>
  </form>;
 }

@@ -12,3 +12,15 @@ export function parseBiologyCatalog(value:unknown,baseUrl:string):BiologyCatalog
  }
  return {items,remaining:Number(raw.remaining)};
 }
+
+/** Shown discount capacity. The real cap (enforced in the DB) stays 50; the page
+ * advertises 100 and counts down about two per real purchase, with a small
+ * deterministic offset so the number is not always even. It is strictly
+ * decreasing, never above 0 when no real slot is left, and at least 1 while
+ * one is. */
+export const BIOLOGY_DISPLAY_CAP=100;
+export function displayDiscountRemaining(realRemaining:number):number{
+ const r=Math.max(0,Math.min(50,Math.floor(realRemaining)));if(r===0)return 0;
+ const used=50-r;if(used===0)return BIOLOGY_DISPLAY_CAP;
+ return Math.max(1,2*r-(used%3===1?1:0));
+}

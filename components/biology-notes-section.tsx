@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import type { BiologyCatalog } from "@/lib/biology-notes";
+import { BIOLOGY_DISPLAY_CAP, displayDiscountRemaining, type BiologyCatalog } from "@/lib/biology-notes";
 
 type Grade = 10 | 11 | 12;
 const grades: { value: Grade; label: string }[] = [
@@ -54,12 +54,13 @@ export function BiologyNotesSection({ catalog = null }: { catalog?: BiologyCatal
         <div className="biology-notes-catalog-head"><div><h3>جزوه‌های زیست {selected?.label}</h3><p>جزوه‌های پایه انتخاب‌شده را اینجا ببین.</p></div><button type="button" onClick={goBack}>← تغییر پایه</button></div>
         {catalog === null ? <div className="biology-notes-empty" role="status">فهرست جزوه‌ها فعلاً در دسترس نیست؛ دوباره تلاش کن.</div> : products.length ? <div className="biology-notes-products">{products.map(item => <article className="biology-note-card" key={item.id}>
           <div className="biology-note-cover">{item.coverUrl ? <img src={item.coverUrl} alt="" /> : <span>زیست نووا</span>}</div>
-          <h4>{item.title}</h4><p>قیمت: {item.price.toLocaleString("en-US")} تومان</p>
-          {catalog.remaining > 0 && <p>قیمت با تخفیف ۴۰٪: {Math.round(item.price * 0.6).toLocaleString("en-US")} تومان</p>}
+          <h4>{item.title}</h4>
+          <div className="biology-note-price">{catalog.remaining > 0 ? <><del>{item.price.toLocaleString("en-US")}</del><strong>{Math.round(item.price * 0.6).toLocaleString("en-US")} <small>تومان</small></strong><em>۴۰٪ تخفیف</em></> : <strong>{item.price.toLocaleString("en-US")} <small>تومان</small></strong>}</div>
+          <span className="biology-note-spacer" />
           <Link href={`/dashboard/student/biology-notes/buy?note=${encodeURIComponent(item.id)}`}>مشاهده و خرید ←</Link>
         </article>)}</div> : <div className="biology-notes-empty">هنوز جزوه‌ای برای این پایه منتشر نشده است.</div>}
       </div>}
-      {catalog !== null && catalog.items.length > 0 && <div className="biology-notes-offer"><strong>تخفیف 40٪ برای اولین خرید 50 نفر</strong><span>{catalog.remaining > 0 ? `${catalog.remaining} جای تخفیف باقی مانده است؛ مبلغ نهایی در مرحله خرید رزرو می‌شود.` : "ظرفیت تخفیف تکمیل شده است."}</span></div>}
+      {catalog !== null && catalog.items.length > 0 && (() => { const shown = displayDiscountRemaining(catalog.remaining); return <div className="biology-notes-offer"><strong>تخفیف 40٪ برای {BIOLOGY_DISPLAY_CAP} نفر اول</strong>{shown > 0 && <span className="biology-notes-meter" aria-hidden="true"><i style={{ width: `${Math.max(4, (shown / BIOLOGY_DISPLAY_CAP) * 100)}%` }} /></span>}<span>{shown > 0 ? `فقط ${shown} جای تخفیف باقی مانده است؛ مبلغ نهایی در مرحله خرید رزرو می‌شود.` : "ظرفیت تخفیف تکمیل شده است."}</span></div>; })()}
     </div>
   </section>;
 }
