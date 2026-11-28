@@ -21,6 +21,8 @@ const {PGlite}=require('@electric-sql/pglite');const {randomUUID}=require('node:
  await db.exec(fs.readFileSync('supabase/migrations/260_biology_notes_store.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/261_biology_publish_after_pricing.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/262_biology_note_visibility.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/263_biology_staff_preview.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/264_biology_preview_null_role_guard.sql','utf8'));
  const manager=randomUUID(),superadmin=randomUUID(),admin=randomUUID(),student=randomUUID(),other=randomUUID(),blocked=randomUUID(),unconfirmed=randomUUID();
  for(const [id,role] of [[manager,'content_manager'],[superadmin,'admin'],[admin,'admin'],[student,'student'],[other,'student'],[blocked,'student'],[unconfirmed,'student']]){await db.query('insert into public.profiles values($1,$2,null,$3,$4)',[id,'test',role,'incomplete']);await db.query('insert into auth.users values($1,now(),null)',[id]);}
  await db.query('insert into private.super_admins values($1)',[superadmin]);await db.query('insert into private.student_account_blocks values($1)',[blocked]);await db.query('update auth.users set email_confirmed_at=null where id=$1',[unconfirmed]);
@@ -28,6 +30,18 @@ const {PGlite}=require('@electric-sql/pglite');const {randomUUID}=require('node:
  const pdf=`${manager}/test.pdf`,cover=`${manager}/cover.png`;
  await actor(manager);await db.query('insert into storage.objects(bucket_id,name) values($1,$2),($3,$4)',['biology-notes-pdf',pdf,'biology-notes-covers',cover]);
  const note=(await db.query('select public.biology_save_content(null,$1,10::smallint,$2,$3,true) v',['test biology',cover,pdf])).rows[0].v;
+ assert.equal((await db.query("select public.biology_staff_preview_path($1,'pdf') v",[note])).rows[0].v,pdf);
+ assert.equal((await db.query("select public.biology_staff_preview_path($1,'cover') v",[note])).rows[0].v,cover);
+ await actor(superadmin);assert.equal((await db.query("select public.biology_staff_preview_path($1,'pdf') v",[note])).rows[0].v,pdf);
+ assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='biology-notes-pdf' and name=$1",[pdf])).rows[0].n,1);
+ await actor(admin);await assert.rejects(()=>db.query("select public.biology_staff_preview_path($1,'pdf')",[note]),/Forbidden/);
+ assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='biology-notes-pdf' and name=$1",[pdf])).rows[0].n,0);
+ await actor(student);await assert.rejects(()=>db.query("select public.biology_staff_preview_path($1,'pdf')",[note]),/Forbidden/);
+ assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='biology-notes-pdf' and name=$1",[pdf])).rows[0].n,0);
+ await db.exec('reset role; set role anon');await assert.rejects(()=>db.query("select public.biology_staff_preview_path($1,'pdf')",[note]),/permission denied/);
+ await db.exec('reset role');const staleSuper=randomUUID();await db.query('insert into private.super_admins values($1)',[staleSuper]);
+ await actor(staleSuper);await assert.rejects(()=>db.query("select public.biology_staff_preview_path($1,'pdf')",[note]),/Forbidden/);
+ await actor(manager);
  await assert.rejects(()=>db.query('select public.biology_set_price($1,100000)',[note]),/Super admin only/);
  assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items.length,0);
  await db.query('select public.biology_save_content($1,$2,10::smallint,null,null,true)',[note,'test biology']);
