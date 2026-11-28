@@ -22,5 +22,8 @@ export const BIOLOGY_DISPLAY_CAP=100;
 export function displayDiscountRemaining(realRemaining:number):number{
  const r=Math.max(0,Math.min(50,Math.floor(realRemaining)));if(r===0)return 0;
  const used=50-r;if(used===0)return BIOLOGY_DISPLAY_CAP;
- return Math.max(1,2*r-(used%3===1?1:0));
+ // Fixed, irregular offsets in {-1,0,+1}; a +1 never directly follows a -1, so
+ // the shown number always drops between purchases and its parity looks random.
+ const J=[0,0,-1,0,1,-1,-1,0,1,-1,-1,0,0,-1,-1,0,-1,-1,0,-1,-1,0,0,-1,-1,0,1,1,-1,-1,0,-1,-1,0,1,1,0,0,1,0,0,-1,-1,0,1,0,0,1,0,0,1];
+ return Math.max(1,2*r+J[used]);
 }
