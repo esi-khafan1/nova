@@ -88,3 +88,56 @@
 .landing-v2d .biology-notes-tabs button.is-active small{background:transparent;color:#ffd2ad;opacity:1}
 .landing-v2d .biology-notes-panel .biology-notes-empty{margin-top:20px}
 @media(max-width:700px){.landing-v2d .biology-notes-banner{border-radius:16px}.landing-v2d .biology-notes-shop{padding:18px 16px;border-radius:18px;margin-top:14px}.landing-v2d .biology-notes-live{width:100%;min-width:0}.landing-v2d .biology-notes-tabs button{padding:8px 4px}}
+
+/* v4: banner is the section */
+.landing-v2d .biology-notes-hero{border-radius:26px;overflow:hidden;background:#1a1a1a;box-shadow:0 18px 40px #12122a22}
+.landing-v2d .biology-notes-hero img{display:block;width:100%;height:auto}
+.landing-v2d .biology-notes-hero-bar{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;padding:14px 26px 18px;background:#1a1a1a}
+.landing-v2d .biology-notes-hero-bar>span{color:#fff;font-weight:800;font-size:16px}
+.landing-v2d .biology-notes-hero-grades{display:flex;gap:10px;flex-wrap:wrap}
+.landing-v2d .biology-notes-hero-grades button{font:inherit;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:112px;padding:9px 16px;border-radius:14px;border:0;background:linear-gradient(180deg,#ff9a2e,#ff7a00);color:#fff;cursor:pointer;box-shadow:0 6px 16px #ff7a0055;transition:transform .15s}
+.landing-v2d .biology-notes-hero-grades button:hover{transform:translateY(-2px)}
+.landing-v2d .biology-notes-hero-grades b{font-size:15px}.landing-v2d .biology-notes-hero-grades small{font-size:10px;opacity:.9}
+.landing-v2d .biology-notes-left{margin-top:2px}.landing-v2d .biology-notes-left b{color:#ff6a00}
+.landing-v2d .biology-notes-catalog .biology-notes-tabs{margin-top:16px}
+@media(max-width:700px){.landing-v2d .biology-notes-hero{border-radius:16px}.landing-v2d .biology-notes-hero-bar{padding:12px 12px 14px;justify-content:center}.landing-v2d .biology-notes-hero-bar>span{width:100%;text-align:center;font-size:14px}.landing-v2d .biology-notes-hero-grades{width:100%}.landing-v2d .biology-notes-hero-grades button{flex:1;min-width:0;padding:8px 4px}}
+
+/* v5: everything on the banner, fixed footprint */
+.landing-v2d .biology-notes-stage{position:relative;margin-bottom:34px}
+.landing-v2d .biology-notes-stage-bg{display:block;border-radius:26px;overflow:hidden;line-height:0;background:#1a1a1a}
+.landing-v2d .biology-notes-stage-bg img{display:block;width:100%;height:auto;transition:filter .25s}
+.landing-v2d .biology-notes-stage.is-open .biology-notes-stage-bg img{filter:blur(5px) brightness(.45) saturate(1.2)}
+.landing-v2d .biology-notes-stage-grades{position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);z-index:3;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;background:#1a1a1a;border-radius:18px;box-shadow:0 12px 26px #0004;white-space:nowrap}
+.landing-v2d .biology-notes-stage-grades>span{color:#fff;font-weight:800;font-size:13px;padding:0 12px 0 6px}
+.landing-v2d .biology-notes-stage-grades button{font:inherit;display:flex;flex-direction:column;align-items:center;min-width:92px;padding:6px 12px;border:0;border-radius:13px;background:linear-gradient(180deg,#ff9a2e,#ff7a00);color:#fff;cursor:pointer;transition:transform .15s,background .15s}
+.landing-v2d .biology-notes-stage-grades button:hover{transform:translateY(-2px)}
+.landing-v2d .biology-notes-stage-grades button.is-active{background:#fff;color:#5b21d6}
+.landing-v2d .biology-notes-stage-grades b{font-size:14px;line-height:1.6}.landing-v2d .biology-notes-stage-grades small{font-size:10px;opacity:.85;line-height:1.4}
+.landing-v2d .biology-notes-sheet{position:absolute;inset:6% 4% 13%;z-index:2;background:#fffdfa;border-radius:22px;padding:16px 20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 40px #0005;overflow:hidden}
+.landing-v2d .biology-notes-sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.landing-v2d .biology-notes-sheet-head h3{margin:0;font-size:18px;color:#3d1696}
+.landing-v2d .biology-notes-sheet-head p{margin:0;font-size:12px;color:#7a5a43}
+.landing-v2d .biology-notes-left b{color:#ff6a00}
+.landing-v2d .biology-notes-close{font:inherit;flex:none;width:34px;height:34px;border-radius:50%;border:1px solid #eadfd3;background:#fff;color:#3d1696;cursor:pointer;font-size:13px}
+.landing-v2d .biology-notes-row{flex:1;min-height:0;display:flex;gap:12px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.landing-v2d .biology-note-mini{flex:0 0 min(330px,85%);scroll-snap-align:start;display:flex;gap:12px;border:1.5px solid #ffcf9f;background:#fff;border-radius:16px;padding:10px;min-height:0}
+.landing-v2d .biology-note-mini-cover{flex:0 0 auto;height:100%;aspect-ratio:2/3;max-height:180px;border-radius:10px;overflow:hidden;background:#f1eaff;display:grid;place-items:center;color:#5b21d6;font-size:11px;font-weight:700}
+.landing-v2d .biology-note-mini-cover img{width:100%;height:100%;object-fit:cover}
+.landing-v2d .biology-note-mini-body{display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0}
+.landing-v2d .biology-note-mini-body h4{margin:0;font-size:14px;color:#1f1240;overflow-wrap:anywhere}
+.landing-v2d .biology-note-mini-body .biology-note-price{margin:0}
+.landing-v2d .biology-note-mini-body a{align-self:flex-start;padding:8px 12px;border-radius:10px;background:#ff861c;color:#fff;font-size:11px;font-weight:700}
+.landing-v2d .biology-notes-sheet .biology-notes-empty{margin:0;flex:1;display:grid;place-items:center;padding:12px}
+@media(max-width:700px){
+.landing-v2d .biology-notes-stage{margin-bottom:0}
+.landing-v2d .biology-notes-stage-bg{border-radius:16px 16px 0 0}
+.landing-v2d .biology-notes-stage.is-open .biology-notes-stage-bg{display:none}
+.landing-v2d .biology-notes-stage-grades{position:static;transform:none;border-radius:0 0 16px 16px;justify-content:center;flex-wrap:wrap;padding:10px}
+.landing-v2d .biology-notes-stage.is-open .biology-notes-stage-grades{border-radius:16px 16px 0 0}
+.landing-v2d .biology-notes-stage-grades>span{width:100%;text-align:center;padding:0 0 4px}
+.landing-v2d .biology-notes-stage-grades button{flex:1;min-width:0;padding:6px 4px}
+.landing-v2d .biology-notes-stage.is-open{display:flex;flex-direction:column-reverse}
+.landing-v2d .biology-notes-sheet{position:static;inset:auto;border-radius:0 0 16px 16px;box-shadow:none;border:1px solid #eadfd3;border-top:0;padding:14px}
+.landing-v2d .biology-note-mini{flex-basis:88%}
+.landing-v2d .biology-note-mini-cover{height:130px}
+}
