@@ -20,6 +20,7 @@ const {PGlite}=require('@electric-sql/pglite');const {randomUUID}=require('node:
  `);
  await db.exec(fs.readFileSync('supabase/migrations/260_biology_notes_store.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/261_biology_publish_after_pricing.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/262_biology_note_visibility.sql','utf8'));
  const manager=randomUUID(),superadmin=randomUUID(),admin=randomUUID(),student=randomUUID(),other=randomUUID(),blocked=randomUUID(),unconfirmed=randomUUID();
  for(const [id,role] of [[manager,'content_manager'],[superadmin,'admin'],[admin,'admin'],[student,'student'],[other,'student'],[blocked,'student'],[unconfirmed,'student']]){await db.query('insert into public.profiles values($1,$2,null,$3,$4)',[id,'test',role,'incomplete']);await db.query('insert into auth.users values($1,now(),null)',[id]);}
  await db.query('insert into private.super_admins values($1)',[superadmin]);await db.query('insert into private.student_account_blocks values($1)',[blocked]);await db.query('update auth.users set email_confirmed_at=null where id=$1',[unconfirmed]);
@@ -32,6 +33,9 @@ const {PGlite}=require('@electric-sql/pglite');const {randomUUID}=require('node:
  await db.query('select public.biology_save_content($1,$2,10::smallint,null,null,true)',[note,'test biology']);
  assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items.length,0);
  await actor(admin);await assert.rejects(()=>db.query('select public.biology_set_price($1,100000)',[note]),/Super admin only/);
+ await actor(superadmin);await assert.rejects(()=>db.query('select public.biology_set_visibility($1,true)',[note]),/missing price/);
+ await actor(manager);await assert.rejects(()=>db.query('select public.biology_set_visibility($1,true)',[note]),/Super admin only/);
+ await actor(admin);await assert.rejects(()=>db.query('select public.biology_set_visibility($1,true)',[note]),/Super admin only/);
  await actor(student);await assert.rejects(()=>db.query('select public.biology_reserve($1)',[note]),/Note unavailable/);
  await actor(superadmin);await db.query('select public.biology_set_price($1,100000)',[note]);assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items[0].price,100000);
  await actor(manager);await db.query('select public.biology_save_content($1,$2,10::smallint,null,null,false)',[note,'test biology']);assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items.length,1);
@@ -52,6 +56,14 @@ const {PGlite}=require('@electric-sql/pglite');const {randomUUID}=require('node:
  await db.exec('reset role');await db.query('delete from private.student_account_blocks where student_id=$1',[student]);await actor(admin);
  assert.equal((await db.query('select public.biology_admin_orders() v')).rows[0].v.length,1);await db.query("select public.biology_admin_review($1,'approved',null)",[order]);await assert.rejects(()=>db.query("select public.biology_admin_review($1,'approved',null)",[order]),/Order unavailable/);
  await actor(student);assert.equal((await db.query('select public.biology_owned_pdf($1) v',[note])).rows[0].v,pdf);assert.equal((await db.query('select count(*)::int n from storage.objects where bucket_id=$1',['biology-notes-pdf'])).rows[0].n,1);
+ await actor(superadmin);await db.query('select public.biology_set_visibility($1,false)',[note]);
+ assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items.length,0);
+ await db.query('select public.biology_set_price($1,100000)',[note]);
+ assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items.length,0,'price changes do not republish hidden notes');
+ await actor(student);assert.equal((await db.query('select public.biology_owned_pdf($1) v',[note])).rows[0].v,pdf,'hiding must preserve paid access');
+ await actor(other);await assert.rejects(()=>db.query('select public.biology_reserve($1)',[note]),/Note unavailable/);
+ await actor(manager);await db.query('select public.biology_save_content($1,$2,10::smallint,null,null,true)',[note,'test biology']);assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items.length,0,'content edits must not unhide');
+ await actor(superadmin);await db.query('select public.biology_set_visibility($1,true)',[note]);assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.items.length,1);
  await db.exec('reset role');assert.equal((await db.query('select registration_status from public.profiles where id=$1',[student])).rows[0].registration_status,'incomplete');
  await actor(other);const second=(await db.query('select public.biology_reserve($1) v',[note])).rows[0].v.order_id;const rec2=`${other}/biology-notes/${randomUUID()}.jpg`;await db.query('insert into storage.objects(bucket_id,name) values($1,$2)',['registration-receipts',rec2]);await db.query('select public.biology_submit_receipt($1,$2,$3)',[second,rec2,'r.jpg']);await actor(admin);await db.query("select public.biology_admin_review($1,'rejected','wrong amount')",[second]);assert.equal((await db.query('select public.biology_public_catalog() v')).rows[0].v.remaining,49);
  // Fill all remaining slots using synthetic approved purchases, then verify
