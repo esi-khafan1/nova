@@ -184,3 +184,48 @@
 .landing-v2d .bn6-grid{grid-template-columns:1fr}
 .landing-v2d .bn6-cover{width:86px}
 }
+
+/* v7: matches the other landing sections; notes open inside the banner box */
+.landing-v2d .biology-notes-section.bn-v7{background:#fff;color:#123b63;padding:72px 0;min-height:0;display:block}
+.landing-v2d .bn7-head{text-align:center;margin:0 auto 30px;max-width:640px}
+.landing-v2d .bn7-head h2{margin:0;font-size:38px;font-weight:850;line-height:1.7;letter-spacing:-1px;color:#123b63}
+.landing-v2d .bn7-head p{margin:6px 0 0;font-size:16px;line-height:2;color:#315a7d}
+.landing-v2d .bn7-box{position:relative;aspect-ratio:1929/570;border-radius:clamp(18px,4.5vw,52px);overflow:hidden;box-shadow:0 18px 40px #123b6318}
+.landing-v2d .bn7-banner{display:block;width:100%;height:100%;line-height:0}
+.landing-v2d .bn7-banner img{display:block;width:100%;height:100%;object-fit:cover}
+.landing-v2d .bn7-box.is-open{background:#fffaf4;border:3px solid #ffb469}
+.landing-v2d .bn7-sheet{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;padding:18px 24px 20px}
+.landing-v2d .bn7-sheet-head{display:flex;align-items:center;gap:12px}
+.landing-v2d .bn7-sheet-head h3{margin:0;font-size:19px;font-weight:850;color:#123b63}
+.landing-v2d .bn7-left{margin-inline-start:auto;font-size:13px;font-weight:700;color:#8a4a12;background:#fff1e2;border-radius:99px;padding:5px 12px}
+.landing-v2d .bn7-left b{color:#e25f00}
+.landing-v2d .bn7-back{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid #f1d6bb;background:#fff;color:#123b63;cursor:pointer;transition:background .15s}
+.landing-v2d .bn7-back:hover{background:#fff1e2}
+.landing-v2d .bn7-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.landing-v2d .bn7-back:focus-visible,.landing-v2d .bn7-cta:focus-visible{outline:3px solid #ff8b34;outline-offset:3px}
+.landing-v2d .bn7-row{flex:1;min-height:0;display:flex;gap:14px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.landing-v2d .bn7-card{flex:0 0 min(340px,85%);scroll-snap-align:start;display:flex;gap:14px;padding:12px;border-radius:18px;background:#fff;border:1.5px solid #ffd3a8;min-height:0}
+.landing-v2d .bn7-cover{flex:none;height:100%;max-height:200px;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:#eef5ff;display:grid;place-items:center;color:#1e5faf;font-size:11px;font-weight:700}
+.landing-v2d .bn7-cover img{width:100%;height:100%;object-fit:cover}
+.landing-v2d .bn7-body{display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0}
+.landing-v2d .bn7-body h4{margin:0;font-size:16px;color:#123b63;overflow-wrap:anywhere}
+.landing-v2d .bn7-body .biology-note-price{margin:0 0 4px}
+.landing-v2d .bn7-body a{align-self:flex-start;padding:9px 14px;border-radius:11px;background:#ff861c;color:#fff;font-size:12px;font-weight:800}
+.landing-v2d .bn7-body a:hover{background:#e0700f}
+.landing-v2d .bn7-sheet .biology-notes-empty{margin:0;flex:1;display:grid;place-items:center;background:#fff}
+.landing-v2d .bn7-bar{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:22px}
+.landing-v2d .bn7-cta{font:inherit;display:inline-flex;align-items:center;gap:10px;padding:13px 28px;border:0;border-radius:14px;background:#ff861c;color:#fff;font-size:16px;font-weight:850;cursor:pointer;box-shadow:0 10px 22px #ff861c40;transition:transform .15s,background .15s}
+.landing-v2d .bn7-cta:hover{background:#e0700f;transform:translateY(-2px)}
+.landing-v2d .bn7-cta small{font-size:11px;font-weight:700;background:#fff;color:#e0700f;border-radius:99px;padding:2px 9px}
+.landing-v2d .bn7-bar p{margin:0;font-size:14px;color:#315a7d}.landing-v2d .bn7-bar p b{color:#e25f00}
+@media(max-width:700px){
+.landing-v2d .biology-notes-section.bn-v7{padding:48px 0}
+.landing-v2d .bn7-head{margin-bottom:20px}.landing-v2d .bn7-head h2{font-size:26px}.landing-v2d .bn7-head p{font-size:13px}
+.landing-v2d .bn7-box.is-open{aspect-ratio:auto}
+.landing-v2d .bn7-box.is-open .bn7-sheet{position:static;padding:14px}
+.landing-v2d .bn7-sheet-head{flex-wrap:wrap}.landing-v2d .bn7-sheet-head h3{font-size:16px}
+.landing-v2d .bn7-left{margin-inline-start:0;width:100%;text-align:center}
+.landing-v2d .bn7-row{flex-direction:column;overflow:visible}
+.landing-v2d .bn7-card{flex:none}.landing-v2d .bn7-cover{height:130px}
+}
+.landing-v2d .bn7-back svg{transform:none!important;rotate:none!important}
