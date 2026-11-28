@@ -24,7 +24,7 @@ export function BiologyNotesSection({ catalog = null }: { catalog?: BiologyCatal
       <div ref={list} className={`bn7-box${open ? " is-open" : ""}`}>
         {!open ? <picture className="bn7-banner">
           <source media="(max-width: 700px)" srcSet="/biology-notes-card-sm.webp" />
-          <img src="/biology-notes-card.webp" width={1929} height={570} alt="جزوات زیست‌شناسی نووا؛ تخفیف ۴۰ درصد برای ۱۰۰ نفر اول و ۶۰ درصد برای دانش‌آموزان موسسه، خرید از طریق سایت و تلگرام" />
+          <img src="/biology-notes-card.webp" width={1921} height={562} alt="جزوات زیست‌شناسی نووا؛ تخفیف ۴۰ درصد برای ۱۰۰ نفر اول و ۶۰ درصد برای دانش‌آموزان موسسه، خرید از طریق سایت و تلگرام" />
         </picture> : <div className="bn7-sheet" id="biology-notes-list" aria-live="polite">
           <div className="bn7-sheet-head">
             <button type="button" className="bn7-back" onClick={toggle} aria-label="بازگشت به بنر">
