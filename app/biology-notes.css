@@ -141,3 +141,7 @@
 .landing-v2d .biology-note-mini{flex-basis:88%}
 .landing-v2d .biology-note-mini-cover{height:130px}
 }
+@media(min-width:701px){
+.landing-v2d .biology-notes-section{min-height:calc(100svh - var(--nova-header-height, 86px));display:flex;align-items:center;padding:56px 0 72px;background:radial-gradient(60% 50% at 50% 55%,#fff1e2 0,#fff 70%)}
+.landing-v2d .biology-notes-section>.container{width:100%}
+}

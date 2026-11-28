@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 const items = [
   { label: "آزمون‌های من", href: "/dashboard/student/exams", icon: "exam", private: true },
+  { label: "جزوه‌های من", href: "/dashboard/student/biology-notes", icon: "notes", private: true },
   { label: "برنامه هفتگی", href: "/dashboard/student", icon: "week", private: true },
   { label: "دریافت برنامه روزانه", href: "/dashboard/student#daily-plan", icon: "day", private: true },
   { label: "سوالات متداول", href: "/faq", icon: "help", private: false },
@@ -21,6 +22,7 @@ function Icon({ type }: { type: string }) {
     week: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 11h18M8 15h2M14 15h2" /></>,
     day: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 8a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4M12 16h.01" /></>,
+    notes: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7h6M9 11h4" /></>,
     about: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7h.01" /></>,
   };
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawings[type]}</svg>;
