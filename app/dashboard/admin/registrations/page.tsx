@@ -1,7 +1,6 @@
 import { requireProfile } from "@/lib/auth";
 import { hasSuperAdminAccess } from "@/lib/super-admin";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
-import { BiologyOrders } from "@/components/dashboard/biology-orders";
 import { StudentRenewalRequests } from "@/components/dashboard/student-renewal-requests";
 import { RegistrationDirectory } from "@/components/dashboard/registration-directory";
 import { provinces } from "@/lib/registration";
@@ -73,9 +72,6 @@ export default async function Registrations({
 
       {params.renewal_error && <p className="portal-alert error" role="alert">ثبت بررسی تمدید انجام نشد؛ صفحه را تازه کن.</p>}
       {params.renewal_reviewed && <p className="portal-alert success" role="status">بررسی فیش ثبت شد؛ وضعیت خدمات و دوره خودکار تغییر نکرده‌اند.</p>}
-      {params.biology_error && <p className="portal-alert error" role="alert">بررسی فیش جزوه ثبت نشد؛ جزئیات را بررسی و دوباره تلاش کن.</p>}
-      {params.biology_reviewed && <p className="portal-alert success" role="status">نتیجه بررسی جزوه ثبت شد؛ خدمات دوره تغییری نکرد.</p>}
-      <BiologyOrders />
       <StudentRenewalRequests />
       <RegistrationDirectory audience="admin" province={provinces.includes(params.province??"") ? params.province : undefined} reviewOnly={params.review === "continuation"} search={(params.q ?? "").trim().slice(0, 120)} pageParam={params.page} />
     </DashboardShell>

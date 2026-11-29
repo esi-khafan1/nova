@@ -48,6 +48,7 @@ const examDesignerItems = [
 
 const contentManagerItems = [
   { label: "میز بررسی محتوا", href: "/dashboard/content_manager", icon: "about", private: true },
+  { label: "مدیریت جزوه‌ها", href: "/dashboard/content_manager/biology-notes", icon: "notes", private: true },
   { label: "حساب کاربری", href: "/dashboard/account", icon: "account", private: true },
   { label: "مشاهده سایت", href: "/", icon: "about", private: false },
 ];
