@@ -241,3 +241,18 @@
 .landing-v2d .bn-copy--compact del{color:#8a99a8}
 .landing-v2d .bn7-body .bn-copy-tg{background:none;padding:0;color:#229ed9;font-size:12px;font-weight:800}
 .landing-v2d .bn7-body .bn-copy-tg:hover{background:none;text-decoration:underline}
+
+/* Open state: grow to fit the note card (no clipping), wider readable card */
+@media(min-width:701px){
+.landing-v2d .bn7-box.is-open{aspect-ratio:auto;min-height:clamp(260px,29vw,360px)}
+.landing-v2d .bn7-box.is-open .bn7-sheet{position:static;padding:22px 26px 24px;gap:16px}
+.landing-v2d .bn7-box.is-open .bn7-row{flex:none;overflow-x:auto;overflow-y:visible;padding-bottom:6px}
+.landing-v2d .bn7-box.is-open .bn7-card{flex:0 0 min(560px,100%);gap:18px;padding:16px;align-items:stretch}
+.landing-v2d .bn7-box.is-open .bn7-cover{height:auto;max-height:none;width:170px;align-self:flex-start}
+.landing-v2d .bn7-box.is-open .bn7-body{justify-content:flex-start;gap:8px;flex:1}
+.landing-v2d .bn7-box.is-open .bn7-body h4{font-size:17px}
+.landing-v2d .bn7-box.is-open .bn-copy--compact{font-size:13px;line-height:1.85}
+.landing-v2d .bn7-box.is-open .bn-copy--compact li{align-items:baseline}
+.landing-v2d .bn7-box.is-open .bn-copy--compact li b{white-space:nowrap}
+.landing-v2d .bn7-box.is-open .bn7-body > a:not(.bn-copy-tg){margin-top:auto;padding:10px 18px;font-size:13px}
+}
