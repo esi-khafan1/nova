@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { BIOLOGY_DISPLAY_CAP, displayDiscountRemaining, type BiologyCatalog } from "@/lib/biology-notes";
+import { BiologyNoteCopy } from "@/components/biology-note-copy";
+import { BIOLOGY_NOTE_COPY, BIOLOGY_DISPLAY_CAP, displayDiscountRemaining, type BiologyCatalog } from "@/lib/biology-notes";
 
 // Notes are grade 12 only for now, so the grade picker is gone: one button opens the list.
 export function BiologyNotesSection({ catalog = null }: { catalog?: BiologyCatalog | null }) {
@@ -38,7 +39,8 @@ export function BiologyNotesSection({ catalog = null }: { catalog?: BiologyCatal
               <div className="bn7-cover">{item.coverUrl ? <img src={item.coverUrl} alt="" loading="lazy" /> : <span>زیست نووا</span>}</div>
               <div className="bn7-body">
                 <h4>{item.title}</h4>
-                <div className="biology-note-price">{catalog.remaining > 0 ? <><del>{item.price.toLocaleString("en-US")}</del><strong>{Math.round(item.price * 0.6).toLocaleString("en-US")} <small>تومان</small></strong></> : <strong>{item.price.toLocaleString("en-US")} <small>تومان</small></strong>}</div>
+                <BiologyNoteCopy id={item.id} compact />
+                {!BIOLOGY_NOTE_COPY[item.id] && <div className="biology-note-price">{catalog.remaining > 0 ? <><del>{item.price.toLocaleString("en-US")}</del><strong>{Math.round(item.price * 0.6).toLocaleString("en-US")} <small>تومان</small></strong></> : <strong>{item.price.toLocaleString("en-US")} <small>تومان</small></strong>}</div>}
                 <Link href={`/dashboard/student/biology-notes/buy?note=${encodeURIComponent(item.id)}`}>مشاهده و خرید ←</Link>
               </div>
             </article>)}</div>

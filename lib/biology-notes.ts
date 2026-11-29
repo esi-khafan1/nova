@@ -27,3 +27,14 @@ export function displayDiscountRemaining(realRemaining:number):number{
  const J=[0,0,-1,0,1,-1,-1,0,1,-1,-1,0,0,-1,-1,0,-1,-1,0,-1,-1,0,0,-1,-1,0,1,1,-1,-1,0,-1,-1,0,1,1,0,0,1,0,0,-1,-1,0,1,0,0,1,0,0,1];
  return Math.max(1,2*r+J[used]);
 }
+
+/** Sales copy written by the owner, per note id. Prices here are the owner's
+ * announced figures, shown as text; the checkout still computes from the DB. */
+export const BIOLOGY_TELEGRAM_ADMIN="joozvenova";
+export type BiologyNoteCopy={summary:string;original:string;discount40:string;discount60:string};
+export const BIOLOGY_NOTE_COPY:Record<string,BiologyNoteCopy>={
+ "ec7daa36-679b-4c22-9ba5-54e309508789":{
+  summary:"یه جزوه کامل که شامل نکات و جزئیات شکل‌های کتاب درسی فصل یک دوازدهم هست.",
+  original:"۳۴۹ هزار تومان",discount40:"۱۹۹ هزار تومان",discount60:"۱۳۹ هزار تومان",
+ },
+};

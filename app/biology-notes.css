@@ -231,3 +231,13 @@
 .landing-v2d .bn7-back svg{transform:none!important;rotate:none!important}
 .landing-v2d .bn7-box{aspect-ratio:1921/562;border-radius:5.2%/17.8%;background:transparent}
 .landing-v2d .bn7-box.is-open{border-radius:clamp(18px,3vw,36px);background:#fffaf4}
+
+/* Owner sales copy on the note card (landing) */
+.landing-v2d .bn-copy--compact{font-size:12px;line-height:1.7;color:#35506b}
+.landing-v2d .bn-copy--compact p{margin:0 0 4px}
+.landing-v2d .bn-copy--compact ul{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:2px}
+.landing-v2d .bn-copy--compact li{display:flex;justify-content:space-between;gap:8px}
+.landing-v2d .bn-copy--compact b{color:#e0700f}
+.landing-v2d .bn-copy--compact del{color:#8a99a8}
+.landing-v2d .bn7-body .bn-copy-tg{background:none;padding:0;color:#229ed9;font-size:12px;font-weight:800}
+.landing-v2d .bn7-body .bn-copy-tg:hover{background:none;text-decoration:underline}
