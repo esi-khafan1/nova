@@ -259,6 +259,30 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
     scheduleSharpen();
   }, [drawEntry, scheduleSharpen]);
 
+  // Change zoom while keeping the same spot of the same page under the focus
+  // point (pinch centre, cursor, or the middle of the viewer for buttons).
+  const zoomTo = useCallback((next: number, focusX?: number, focusY?: number) => {
+    const scrollEl = scrollRef.current;
+    const from = scaleRef.current;
+    if (!scrollEl || Math.abs(next - from) < 0.005) return;
+    const box = scrollEl.getBoundingClientRect();
+    const x = focusX ?? box.left + scrollEl.clientWidth / 2;
+    const y = focusY ?? box.top + scrollEl.clientHeight / 2;
+    let target: PageEntry | null = null, best = Infinity, fx = 0.5, fy = 0;
+    entriesRef.current.forEach((e) => {
+      const r = e.wrapper.getBoundingClientRect();
+      const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      if (d < best) { best = d; target = e; fx = (x - r.left) / r.width; fy = (y - r.top) / r.height; }
+    });
+    applyScale(next);
+    setScale(next);
+    const t = target as PageEntry | null;
+    if (!t) return;
+    const r = t.wrapper.getBoundingClientRect();
+    scrollEl.scrollTop += r.top + Math.min(1, Math.max(0, fy)) * r.height - y;
+    scrollEl.scrollLeft += r.left + fx * r.width - x;
+  }, [applyScale]);
+
   // PDF pages have different sizes. Observe their placeholders and rasterize
   // near the viewport, not every page at once (mobile memory exhaustion used
   // to leave later pages blank or apparently scrambled).
@@ -422,7 +446,7 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
   const builtForRef = useRef<PdfDocument | null>(null);
   useEffect(() => {
     if (viewMode === "canvas" && pdfDocRef.current && !loading) {
-      if (builtForRef.current === pdfDocRef.current && pagesContainerRef.current?.childElementCount) applyScale(scale);
+      if (builtForRef.current === pdfDocRef.current && pagesContainerRef.current?.childElementCount) { if (scaleRef.current !== scale) applyScale(scale); }
       else { builtForRef.current = pdfDocRef.current; void renderAllPages(pdfDocRef.current, scale); }
     } else if (viewMode === "native") {
       builtForRef.current = null;
@@ -442,17 +466,8 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
     let startDist = 0, ratio = 1, fx = 0, fy = 0;
     const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
     const commit = (r: number, focusX: number, focusY: number) => {
-      const from = scaleRef.current, to = clamp(+(from * r).toFixed(3));
       stream.style.transform = ""; stream.style.transformOrigin = "";
-      if (Math.abs(to - from) < 0.01) return;
-      const box = scrollEl.getBoundingClientRect();
-      const px = focusX - box.left, py = focusY - box.top;
-      const docX = scrollEl.scrollLeft + px, docY = scrollEl.scrollTop + py;
-      const k = to / from;
-      applyScale(to);
-      setScale(to);
-      scrollEl.scrollLeft = docX * k - px;
-      scrollEl.scrollTop = docY * k - py;
+      zoomTo(clamp(+(scaleRef.current * r).toFixed(3)), focusX, focusY);
     };
     const onStart = (ev: TouchEvent) => {
       if (ev.touches.length !== 2) return;
@@ -506,7 +521,7 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
       scrollEl.removeEventListener("gesturestart", stopGesture);
       if (wheelTimer) window.clearTimeout(wheelTimer);
     };
-  }, [viewMode, loading, applyScale, scheduleSharpen]);
+  }, [viewMode, loading, zoomTo, scheduleSharpen]);
 
   // Track active page while scrolling in canvas mode
   useEffect(() => {
@@ -545,18 +560,19 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
 
   // Zoom controls
   const handleZoomIn = () => {
-    setScale((s) => Math.min(4, +(s * 1.25).toFixed(2)));
+    zoomTo(Math.min(4, +(scaleRef.current * 1.25).toFixed(2)));
   };
 
   const handleZoomOut = () => {
-    setScale((s) => Math.max(0.5, +(s / 1.25).toFixed(2)));
+    zoomTo(Math.max(0.5, +(scaleRef.current / 1.25).toFixed(2)));
   };
 
   const handleFitWidth = async () => {
     if (!pdfDocRef.current) return;
     const page = await pdfDocRef.current.getPage(currentPage);
     const pageWidth = page.getViewport({ scale: 1 }).width;
-    setScale(fitPdfScale(pageWidth, containerRef.current?.clientWidth ?? 0));
+    const fit = fitPdfScale(pageWidth, containerRef.current?.clientWidth ?? 0);
+    if (viewMode === "canvas" && entriesRef.current.size) zoomTo(fit); else setScale(fit);
   };
 
   // Fullscreen toggle
