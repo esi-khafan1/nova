@@ -18,7 +18,7 @@ export function BiologyReservation({order,codeStatus}:{order:{id:string;title:st
      {codeStatus==='bad'&&<p className="bn-alert err" role="alert">کد تخفیف درست نیست.</p>}
     </div>}
     <div className="bn-bank"><BnCopy label="شماره کارت" value="6219861870360897"/><BnCopy label="شماره شبا" value="IR300560611828006622585901"/><div className="bn-copy"><span>صاحب حساب</span><div><b>یاسمین شریفی نسب</b></div></div></div>
-    <form action={submitBiologyReceipt} className="bn-form"><input type="hidden" name="order" value={order.id}/><BnFile name="receipt" accept="image/jpeg,image/png,image/webp" required label="عکس فیش واریزی" hint="تصویر JPG، PNG یا WebP تا 5 مگابایت"/><button className="bn-btn bn-accent">ارسال فیش برای بررسی</button></form>
+    <form action={submitBiologyReceipt} className="bn-form"><input type="hidden" name="order" value={order.id}/><BnFile name="receipt" accept="image/jpeg,image/png,image/webp" required shrink label="عکس فیش واریزی" hint="عکس یا اسکرین‌شات فیش"/><button className="bn-btn bn-accent">ارسال فیش برای بررسی</button></form>
    </>:<p className="bn-alert err" role="alert">زمان رزرو پایان یافته است؛ وجهی واریز نکن. اگر قبلاً واریز کرده‌ای، قبل از تلاش دوباره با پشتیبانی تماس بگیر.</p>}
   </div>
   <aside className="bn-card bn-summary" style={{boxShadow:'none',background:'#fbfdff'}}>

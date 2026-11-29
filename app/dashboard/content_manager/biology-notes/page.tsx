@@ -67,7 +67,7 @@ export default async function BiologyDesk({searchParams}:{searchParams:Promise<R
      {free.length>0&&<details className="bn-desk-grant"><summary>+ اختصاص جزوه و ثبت فیش</summary><form action={deskGrant} encType="multipart/form-data" className="bn-form">{hidden}<input type="hidden" name="student" value={s.id}/>
       <div className="bn-grid"><label className="bn-field">جزوه<select name="note" required>{free.map(n=><option key={n.id} value={n.id}>{n.title}{!n.published?" (پنهان)":""}</option>)}</select></label>
       <label className="bn-field">مبلغ پرداختی<select name="discount" defaultValue="40">{([0,40,60] as const).map(d=><option key={d} value={d}>{d===0?"قیمت کامل":`${fa(d)}٪ تخفیف`} — {free.length===1?toman(pay(free[0],d)):"طبق جزوه"}</option>)}</select></label></div>
-      <BnFile name="receipt" accept="image/jpeg,image/png,image/webp" required label="تصویر فیش واریزی" hint="JPG، PNG یا WEBP تا ۵ مگابایت"/>
+      <BnFile name="receipt" accept="image/jpeg,image/png,image/webp" required shrink label="تصویر فیش واریزی" hint="عکس یا اسکرین‌شات فیش"/>
       <button className="bn-btn bn-accent">ثبت فیش و فعال‌سازی دسترسی</button></form></details>}
     </article>;})}</div>}
    {res&&pages>1&&<nav className="bn-desk-pages" aria-label="صفحه‌بندی">{page>0?<Link className="bn-btn bn-sm bn-ghost" href={link({q,page:page-1})}>صفحه قبل</Link>:<span/>}<span>صفحه {fa(page+1)} از {fa(pages)}</span>{page+1<pages?<Link className="bn-btn bn-sm bn-ghost" href={link({q,page:page+1})}>صفحه بعد</Link>:<span/>}</nav>}
