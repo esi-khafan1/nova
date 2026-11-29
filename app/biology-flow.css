@@ -140,3 +140,6 @@
 .bn-desk-grant[open] summary{margin-bottom:12px}
 .bn-desk-pages{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--bn-copy)}
 .bn-desk-archive{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:var(--bn-peach)}
+
+/* PDF viewer scrolls inside its own box, not the page (zoom anchoring + lazy page drawing need this). */
+.bn-viewer .exam-pdf-custom-viewer:not(.is-fullscreen){height:80vh;height:80dvh;min-height:420px}

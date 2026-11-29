@@ -281,6 +281,10 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
     const r = t.wrapper.getBoundingClientRect();
     scrollEl.scrollTop += r.top + Math.min(1, Math.max(0, fy)) * r.height - y;
     scrollEl.scrollLeft += r.left + fx * r.width - x;
+    // If the viewer is not its own scroll box (it grew with the page), the page scrolls instead.
+    const r2 = t.wrapper.getBoundingClientRect();
+    const dy = r2.top + Math.min(1, Math.max(0, fy)) * r2.height - y, dx = r2.left + fx * r2.width - x;
+    if (Math.abs(dy) > 1 || Math.abs(dx) > 1) window.scrollBy({ top: dy, left: dx, behavior: "instant" as ScrollBehavior });
   }, [applyScale]);
 
   // PDF pages have different sizes. Observe their placeholders and rasterize
