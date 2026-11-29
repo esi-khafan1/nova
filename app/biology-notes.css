@@ -229,7 +229,7 @@
 .landing-v2d .bn7-card{flex:none}.landing-v2d .bn7-cover{height:130px}
 }
 .landing-v2d .bn7-back svg{transform:none!important;rotate:none!important}
-.landing-v2d .bn7-box{aspect-ratio:1921/562;border-radius:5.2%/17.8%;background:transparent}
+.landing-v2d .bn7-box{aspect-ratio:1921/558;border-radius:3.6%/12.3%;background:transparent}
 .landing-v2d .bn7-box.is-open{border-radius:clamp(18px,3vw,36px);background:#fffaf4}
 
 /* Owner sales copy on the note card (landing) */
