@@ -197,7 +197,7 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
         pageNodesRef.current.set(pageNum, pageWrapper);
         const draw = async () => {
           if (generation !== renderGenerationRef.current || canvas.width || renderTasksRef.current.has(pageNum)) return;
-          // Bound each bitmap to ~3 megapixels and at most 2x device pixels.
+          // Bound each bitmap to ~6 megapixels; oversampled for sharp text (see lib/pdf-canvas).
           const dpr = boundedPdfPixelRatio(viewport.width, viewport.height, window.devicePixelRatio);
           canvas.width = Math.max(1, Math.round(viewport.width * dpr));
           canvas.height = Math.max(1, Math.round(viewport.height * dpr));

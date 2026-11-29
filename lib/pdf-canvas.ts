@@ -7,5 +7,8 @@ export function fitPdfScale(pageWidth: number, containerWidth: number) {
 
 export function boundedPdfPixelRatio(width: number, height: number, deviceRatio: number) {
   if (width <= 0 || height <= 0) return 1;
-  return Math.max(0.1, Math.min(deviceRatio || 1, 2, Math.sqrt(3_000_000 / (width * height))));
+  // Oversample (1.5x the screen, up to 4x) so text stays sharp on phones and when pinch-zoomed;
+  // bounded to ~6 MP per page because only on-screen pages keep a bitmap.
+  const target = Math.min(Math.max(deviceRatio || 1, 1) * 1.5, 4);
+  return Math.max(0.1, Math.min(target, Math.sqrt(6_000_000 / (width * height))));
 }
