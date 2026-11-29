@@ -148,6 +148,117 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
     renderTasksRef.current.clear();
   }, []);
 
+  // One entry per page. The page node is built once per document; zoom only
+  // resizes it and swaps in a new bitmap when ready, so nothing flashes blank.
+  type PageEntry = { num: number; page: PdfPage; wrapper: HTMLDivElement; canvas: HTMLCanvasElement;
+    viewport: PdfViewport; drawnScale: number; token: number; task: PdfRenderTask | null; visible: boolean;
+    sharp: HTMLCanvasElement | null; sharpTask: PdfRenderTask | null };
+  const entriesRef = useRef<Map<number, PageEntry>>(new Map());
+  const scaleRef = useRef(1);
+  const sharpTimerRef = useRef<number | null>(null);
+
+  const drawEntry = useCallback(async (e: PageEntry) => {
+    const target = scaleRef.current;
+    if ((e.drawnScale === target && e.canvas.width) || e.task) return;
+    const token = ++e.token;
+    const viewport = e.page.getViewport({ scale: target });
+    const dpr = boundedPdfPixelRatio(viewport.width, viewport.height, window.devicePixelRatio);
+    const fresh = document.createElement("canvas");
+    fresh.className = "exam-pdf-page-canvas";
+    fresh.width = Math.max(1, Math.round(viewport.width * dpr));
+    fresh.height = Math.max(1, Math.round(viewport.height * dpr));
+    const ctx = fresh.getContext("2d");
+    if (!ctx) { setError("نمایش PDF در این مرورگر امکان‌پذیر نیست."); return; }
+    const task = e.page.render({ canvasContext: ctx, viewport, transform: [fresh.width / viewport.width, 0, 0, fresh.height / viewport.height, 0, 0] });
+    e.task = task;
+    renderTasksRef.current.set(e.num, task);
+    try {
+      await task.promise;
+      if (token !== e.token) { fresh.width = 0; return; }
+      fresh.style.width = "100%";
+      fresh.style.height = "100%";
+      const old = e.canvas;
+      e.wrapper.replaceChild(fresh, old);
+      old.width = 0; old.height = 0;
+      e.canvas = fresh;
+      e.drawnScale = target;
+    } catch (err: unknown) {
+      fresh.width = 0;
+      if ((err as { name?: string })?.name !== "RenderingCancelledException") {
+        console.error("PDF page render error:", err);
+        setError(viewOnly ? `نمایش صفحهٔ ${toPersianDigits(e.num)} انجام نشد.` : `نمایش صفحهٔ ${toPersianDigits(e.num)} انجام نشد. نمای مرورگر یا دریافت فایل را امتحان کن.`);
+      }
+    } finally {
+      if (e.task === task) e.task = null;
+      if (renderTasksRef.current.get(e.num) === task) renderTasksRef.current.delete(e.num);
+      // A zoom may have landed while this page was drawing.
+      if (e.visible && e.drawnScale !== scaleRef.current) void drawEntry(e);
+    }
+  }, [viewOnly]);
+
+  const clearEntry = useCallback((e: PageEntry) => {
+    e.token++;
+    e.task?.cancel(); e.task = null;
+    e.sharpTask?.cancel(); e.sharpTask = null;
+    e.canvas.width = 0; e.canvas.height = 0; e.drawnScale = 0;
+    if (e.sharp) { e.sharp.remove(); e.sharp.width = 0; e.sharp = null; }
+  }, []);
+
+  // Draw the part of each page that is on screen at full screen density, on top
+  // of the page bitmap. Positioned in % so it stays aligned while zooming; the
+  // previous one stays until the new one is ready.
+  const sharpenVisible = useCallback(() => {
+    const scrollEl = scrollRef.current;
+    if (!scrollEl) return;
+    const view = scrollEl.getBoundingClientRect();
+    const density = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+    entriesRef.current.forEach((e) => {
+      if (!e.visible) return;
+      const r = e.wrapper.getBoundingClientRect();
+      const left = Math.max(r.left, view.left), right = Math.min(r.right, view.right);
+      const top = Math.max(r.top, view.top), bottom = Math.min(r.bottom, view.bottom);
+      if (right - left < 4 || bottom - top < 4) return;
+      const viewport = e.page.getViewport({ scale: scaleRef.current });
+      if (e.drawnScale === scaleRef.current && e.canvas.width / viewport.width >= density * 0.98) return;
+      const x = left - r.left, y = top - r.top, w = right - left, h = bottom - top;
+      e.sharpTask?.cancel();
+      const c = document.createElement("canvas");
+      c.className = "exam-pdf-sharp";
+      c.width = Math.round(w * density); c.height = Math.round(h * density);
+      const ctx = c.getContext("2d");
+      if (!ctx) return;
+      const task = e.page.render({ canvasContext: ctx, viewport, transform: [density, 0, 0, density, -x * density, -y * density] });
+      e.sharpTask = task;
+      const forScale = scaleRef.current;
+      task.promise.then(() => {
+        if (e.sharpTask !== task || forScale !== scaleRef.current || !e.visible) { c.width = 0; return; }
+        Object.assign(c.style, { left: `${(x / r.width) * 100}%`, top: `${(y / r.height) * 100}%`, width: `${(w / r.width) * 100}%`, height: `${(h / r.height) * 100}%` });
+        e.wrapper.appendChild(c);
+        if (e.sharp) { e.sharp.remove(); e.sharp.width = 0; }
+        e.sharp = c;
+        e.sharpTask = null;
+      }).catch(() => { c.width = 0; if (e.sharpTask === task) e.sharpTask = null; });
+    });
+  }, []);
+
+  const scheduleSharpen = useCallback(() => {
+    if (sharpTimerRef.current) window.clearTimeout(sharpTimerRef.current);
+    sharpTimerRef.current = window.setTimeout(sharpenVisible, 220);
+  }, [sharpenVisible]);
+
+  // Resize every page in place: the old bitmap stretches until the new one is ready.
+  const applyScale = useCallback((next: number) => {
+    scaleRef.current = next;
+    entriesRef.current.forEach((e) => {
+      e.viewport = e.page.getViewport({ scale: next });
+      e.wrapper.style.width = `${e.viewport.width}px`;
+      e.wrapper.style.height = `${e.viewport.height}px`;
+      e.sharpTask?.cancel(); e.sharpTask = null;
+      if (e.visible) void drawEntry(e);
+    });
+    scheduleSharpen();
+  }, [drawEntry, scheduleSharpen]);
+
   // PDF pages have different sizes. Observe their placeholders and rasterize
   // near the viewport, not every page at once (mobile memory exhaustion used
   // to leave later pages blank or apparently scrambled).
@@ -158,14 +269,19 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
     if (!container) return;
     container.replaceChildren();
     pageNodesRef.current.clear();
-    const visiblePages = new Map<Element, { draw: () => void; clear: () => void }>();
+    entriesRef.current.clear();
+    scaleRef.current = currentScale;
+    const byNode = new Map<Element, PageEntry>();
     const observer = typeof IntersectionObserver !== "undefined"
       ? new IntersectionObserver(entries => {
           for (const entry of entries) {
-            const view = visiblePages.get(entry.target);
-            if (entry.isIntersecting) view?.draw();
-            else view?.clear();
+            const e = byNode.get(entry.target);
+            if (!e) continue;
+            e.visible = entry.isIntersecting;
+            if (entry.isIntersecting) void drawEntry(e);
+            else clearEntry(e);
           }
+          scheduleSharpen();
         }, { root: scrollRef.current, rootMargin: "600px 0px", threshold: 0 })
       : null;
     pageObserverRef.current = observer;
@@ -175,7 +291,7 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
       try {
         const page = await pdf.getPage(pageNum);
         if (generation !== renderGenerationRef.current) return;
-        const viewport = page.getViewport({ scale: currentScale });
+        const viewport = page.getViewport({ scale: scaleRef.current });
         const pageWrapper = document.createElement("div");
         pageWrapper.id = `pdf-page-${pageNum}`;
         pageWrapper.className = "exam-pdf-page-wrapper";
@@ -190,43 +306,15 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
         canvas.className = "exam-pdf-page-canvas";
         canvas.width = 0;
         canvas.height = 0;
-        canvas.style.width = `${viewport.width}px`;
-        canvas.style.height = `${viewport.height}px`;
+        canvas.style.width = "100%";
+        canvas.style.height = "100%";
         pageWrapper.appendChild(canvas);
         container.appendChild(pageWrapper);
         pageNodesRef.current.set(pageNum, pageWrapper);
-        const draw = async () => {
-          if (generation !== renderGenerationRef.current || canvas.width || renderTasksRef.current.has(pageNum)) return;
-          // Bound each bitmap to ~6 megapixels; oversampled for sharp text (see lib/pdf-canvas).
-          const dpr = boundedPdfPixelRatio(viewport.width, viewport.height, window.devicePixelRatio);
-          canvas.width = Math.max(1, Math.round(viewport.width * dpr));
-          canvas.height = Math.max(1, Math.round(viewport.height * dpr));
-          const ctx = canvas.getContext("2d");
-          if (generation !== renderGenerationRef.current) return;
-          if (!ctx) { setError(viewOnly ? "نمایش PDF در این مرورگر امکان‌پذیر نیست." : "نمایش PDF در این مرورگر امکان‌پذیر نیست. نمای مرورگر یا دریافت فایل را امتحان کن."); return; }
-          let task: PdfRenderTask | null = null;
-          try {
-            task = page.render({ canvasContext: ctx, viewport,
-              transform: [canvas.width / viewport.width, 0, 0, canvas.height / viewport.height, 0, 0] });
-            renderTasksRef.current.set(pageNum, task);
-            await task.promise;
-          } catch (err: unknown) {
-            if (generation === renderGenerationRef.current && (err as { name?: string })?.name !== "RenderingCancelledException") {
-              console.error("PDF page render error:", err);
-              setError(viewOnly ? `نمایش صفحهٔ ${toPersianDigits(pageNum)} انجام نشد.` : `نمایش صفحهٔ ${toPersianDigits(pageNum)} انجام نشد. نمای مرورگر یا دریافت فایل را امتحان کن.`);
-            }
-          } finally {
-            if (task && renderTasksRef.current.get(pageNum) === task) renderTasksRef.current.delete(pageNum);
-          }
-        };
-        const clear = () => {
-          renderTasksRef.current.get(pageNum)?.cancel();
-          renderTasksRef.current.delete(pageNum);
-          canvas.width = 0;
-          canvas.height = 0;
-        };
-        if (observer) { visiblePages.set(pageWrapper, { draw, clear }); observer.observe(pageWrapper); }
-        else void draw();
+        const e: PageEntry = { num: pageNum, page, wrapper: pageWrapper, canvas, viewport, drawnScale: 0, token: 0, task: null, visible: !observer, sharp: null, sharpTask: null };
+        entriesRef.current.set(pageNum, e);
+        if (observer) { byNode.set(pageWrapper, e); observer.observe(pageWrapper); }
+        else void drawEntry(e);
       } catch (err) {
         if (generation === renderGenerationRef.current) {
           console.error(`Error loading PDF page ${pageNum}:`, err);
@@ -234,7 +322,7 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
         }
       }
     }
-  }, [cancelAllRenderTasks, viewOnly]);
+  }, [cancelAllRenderTasks, drawEntry, clearEntry, scheduleSharpen]);
 
   // Load PDF Document when URL changes
   const loadPdf = useCallback(async () => {
@@ -330,13 +418,95 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
   }, [loadPdf, cancelAllRenderTasks]);
 
   // Handle re-rendering when scale changes in canvas mode
+  // Build the pages once per document; later zooms resize them in place.
+  const builtForRef = useRef<PdfDocument | null>(null);
   useEffect(() => {
     if (viewMode === "canvas" && pdfDocRef.current && !loading) {
-      renderAllPages(pdfDocRef.current, scale);
+      if (builtForRef.current === pdfDocRef.current && pagesContainerRef.current?.childElementCount) applyScale(scale);
+      else { builtForRef.current = pdfDocRef.current; void renderAllPages(pdfDocRef.current, scale); }
     } else if (viewMode === "native") {
+      builtForRef.current = null;
       cancelAllRenderTasks();
     }
-  }, [scale, loading, viewMode, renderAllPages, cancelAllRenderTasks]);
+  }, [scale, loading, viewMode, renderAllPages, applyScale, cancelAllRenderTasks]);
+
+  // Pinch (two fingers) and ctrl+wheel / trackpad pinch zoom inside the viewer.
+  // During the gesture the pages are scaled with CSS; on release the pages are
+  // resized and re-drawn at the new size, keeping the pinch point in place.
+  useEffect(() => {
+    if (viewMode !== "canvas") return;
+    const scrollEl = scrollRef.current;
+    const stream = pagesContainerRef.current;
+    if (!scrollEl || !stream) return;
+    const clamp = (v: number) => Math.min(4, Math.max(0.5, v));
+    let startDist = 0, ratio = 1, fx = 0, fy = 0;
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const commit = (r: number, focusX: number, focusY: number) => {
+      const from = scaleRef.current, to = clamp(+(from * r).toFixed(3));
+      stream.style.transform = ""; stream.style.transformOrigin = "";
+      if (Math.abs(to - from) < 0.01) return;
+      const box = scrollEl.getBoundingClientRect();
+      const px = focusX - box.left, py = focusY - box.top;
+      const docX = scrollEl.scrollLeft + px, docY = scrollEl.scrollTop + py;
+      const k = to / from;
+      applyScale(to);
+      setScale(to);
+      scrollEl.scrollLeft = docX * k - px;
+      scrollEl.scrollTop = docY * k - py;
+    };
+    const onStart = (ev: TouchEvent) => {
+      if (ev.touches.length !== 2) return;
+      startDist = dist(ev.touches); ratio = 1;
+      fx = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+      fy = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+      const sr = stream.getBoundingClientRect();
+      stream.style.transformOrigin = `${fx - sr.left}px ${fy - sr.top}px`;
+    };
+    const onMove = (ev: TouchEvent) => {
+      if (ev.touches.length !== 2 || !startDist) return;
+      ev.preventDefault();
+      ratio = clamp(scaleRef.current * dist(ev.touches) / startDist) / scaleRef.current;
+      stream.style.transform = `scale(${ratio})`;
+    };
+    const onEnd = (ev: TouchEvent) => {
+      if (!startDist || ev.touches.length >= 2) return;
+      startDist = 0;
+      commit(ratio, fx, fy);
+    };
+    let wheelRatio = 1, wheelTimer: number | null = null, wx = 0, wy = 0;
+    const onWheel = (ev: WheelEvent) => {
+      if (!ev.ctrlKey) return;
+      ev.preventDefault();
+      if (wheelRatio === 1) {
+        wx = ev.clientX; wy = ev.clientY;
+        const sr = stream.getBoundingClientRect();
+        stream.style.transformOrigin = `${wx - sr.left}px ${wy - sr.top}px`;
+      }
+      wheelRatio = clamp(scaleRef.current * wheelRatio * Math.exp(-ev.deltaY / 200)) / scaleRef.current;
+      stream.style.transform = `scale(${wheelRatio})`;
+      if (wheelTimer) window.clearTimeout(wheelTimer);
+      wheelTimer = window.setTimeout(() => { const r = wheelRatio; wheelRatio = 1; commit(r, wx, wy); }, 180);
+    };
+    const onScroll = () => scheduleSharpen();
+    const stopGesture = (ev: Event) => ev.preventDefault();
+    scrollEl.addEventListener("gesturestart", stopGesture);
+    scrollEl.addEventListener("touchstart", onStart, { passive: true });
+    scrollEl.addEventListener("touchmove", onMove, { passive: false });
+    scrollEl.addEventListener("touchend", onEnd, { passive: true });
+    scrollEl.addEventListener("touchcancel", onEnd, { passive: true });
+    scrollEl.addEventListener("wheel", onWheel, { passive: false });
+    scrollEl.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scrollEl.removeEventListener("touchstart", onStart);
+      scrollEl.removeEventListener("touchmove", onMove);
+      scrollEl.removeEventListener("touchend", onEnd);
+      scrollEl.removeEventListener("touchcancel", onEnd);
+      scrollEl.removeEventListener("wheel", onWheel);
+      scrollEl.removeEventListener("scroll", onScroll);
+      scrollEl.removeEventListener("gesturestart", stopGesture);
+      if (wheelTimer) window.clearTimeout(wheelTimer);
+    };
+  }, [viewMode, loading, applyScale, scheduleSharpen]);
 
   // Track active page while scrolling in canvas mode
   useEffect(() => {
@@ -375,11 +545,11 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
 
   // Zoom controls
   const handleZoomIn = () => {
-    setScale((s) => Math.min(2.5, +(s + 0.15).toFixed(2)));
+    setScale((s) => Math.min(4, +(s * 1.25).toFixed(2)));
   };
 
   const handleZoomOut = () => {
-    setScale((s) => Math.max(0.5, +(s - 0.15).toFixed(2)));
+    setScale((s) => Math.max(0.5, +(s / 1.25).toFixed(2)));
   };
 
   const handleFitWidth = async () => {
@@ -503,7 +673,7 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
               type="button"
               className="exam-pdf-btn icon-only"
               onClick={handleZoomIn}
-              disabled={scale >= 2.5 || loading}
+              disabled={scale >= 4 || loading}
               title="بزرگ‌نمایی (+)"
             >
               +

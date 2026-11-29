@@ -8799,3 +8799,11 @@ main .feature-card:before {
     grid-template-rows: max-content max-content !important;
   }
 }
+
+/* PDF viewer: in-viewer pinch zoom and sharp on-screen layer. */
+.exam-pdf-scroll-viewport{touch-action:pan-x pan-y}
+.exam-pdf-pages-stream{width:max-content;min-width:100%}
+.exam-pdf-page-wrapper{position:relative;overflow:hidden}
+.exam-pdf-page-canvas{display:block}
+.exam-pdf-sharp{position:absolute;pointer-events:none;display:block}
+.exam-pdf-page-badge{z-index:2}
