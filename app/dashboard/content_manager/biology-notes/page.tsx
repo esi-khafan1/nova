@@ -5,6 +5,7 @@ import { BiologyNoteEditor, type EditableBiologyNote } from "@/components/dashbo
 import { BiologyNotePreview } from "@/components/dashboard/biology-note-preview";
 import { BnBadge, BnFile } from "@/components/dashboard/biology-ui";
 import { deskArchive, deskGrant, deskReview } from "./desk-actions";
+import { BIOLOGY_DISPLAY_CAP, displayDiscountRemaining } from "@/lib/biology-notes";
 import "@/app/biology-flow.css";
 
 const base="/dashboard/content_manager/biology-notes";
@@ -45,16 +46,18 @@ export default async function BiologyDesk({searchParams}:{searchParams:Promise<R
     <BiologyNotePreview id={item.id} hasCover={!!item.cover_path} hasPdf={item.has_pdf}/><BiologyNoteEditor item={item} uploader={profile.id}/></div></details>)}</div>:<div className="bn-empty">هنوز جزوه‌ای ثبت نشده است.</div>}
   </>;
  }else{
-  const [st,nt]=await Promise.all([supabase.rpc("biology_desk_students",{search:q||null,page_no:page}),supabase.rpc("biology_desk_notes")]);
+  const [st,nt,cat]=await Promise.all([supabase.rpc("biology_desk_students",{search:q||null,page_no:page}),supabase.rpc("biology_desk_notes"),supabase.rpc("biology_public_catalog")]);
+  // Same 40% slots the site counts: when they run out, a manual Telegram receipt is recorded at full price.
+  const realLeft=typeof (cat.data as {remaining?:unknown}|null)?.remaining==="number"?(cat.data as {remaining:number}).remaining:null;const slotsOpen=realLeft===null||realLeft>0;
   const res=st.data as {total:number;rows:Student[];pending:number;buyers:number}|null;const notes=(Array.isArray(nt.data)?nt.data:[]) as DeskNote[];
   const pages=res?Math.max(1,Math.ceil(res.total/20)):1;
   body=<>
    <section className="bn-card bn-desk-bar">
-    <div className="bn-desk-stats"><span><b>{fa(res?.pending??0)}</b> فیش در انتظار</span><span><b>{fa(res?.buyers??0)}</b> دانش‌آموز سفارش‌دار</span><span><b>{fa(res?.total??0)}</b> {q?"نتیجه":"دانش‌آموز"}</span></div>
+    <div className="bn-desk-stats"><span><b>{fa(res?.pending??0)}</b> فیش در انتظار</span><span><b>{fa(res?.buyers??0)}</b> دانش‌آموز سفارش‌دار</span><span><b>{fa(res?.total??0)}</b> {q?"نتیجه":"دانش‌آموز"}</span>{realLeft!==null&&<span><b>{fa(displayDiscountRemaining(realLeft))}</b> از {fa(BIOLOGY_DISPLAY_CAP)} ظرفیت ۴۰٪</span>}</div>
     <form method="get" action={base} className="bn-desk-search" role="search"><input type="search" name="q" defaultValue={q} placeholder="جستجوی نام یا شماره دانش‌آموز" aria-label="جستجوی دانش‌آموز" maxLength={80}/><button className="bn-btn bn-sm">جستجو</button>{q&&<Link className="bn-btn bn-sm bn-ghost" href={base}>پاک کردن</Link>}</form>
    </section>
    {st.error||!res?<p className="bn-alert err" role="alert">دریافت فهرست دانش‌آموزان انجام نشد.</p>:!res.rows.length?<div className="bn-empty">دانش‌آموزی پیدا نشد.</div>:
-   <div className="bn-desk-list">{res.rows.map(s=>{const owned=new Set(s.orders.filter(o=>o.status!=="rejected").map(o=>o.note_id));const free=notes.filter(n=>!owned.has(n.id)&&!n.archived);
+   <div className="bn-desk-list">{res.rows.map(s=>{const owned=new Set(s.orders.filter(o=>o.status!=="rejected").map(o=>o.note_id));const free=notes.filter(n=>!owned.has(n.id)&&!n.archived);const used40=s.orders.some(o=>o.status==="approved"&&o.discount_percent===40);const can40=slotsOpen&&!used40;
     return <article className="bn-desk-row" key={s.id}>
      <div className="bn-desk-who"><div><h3>{s.full_name||"بدون نام"}</h3><p className="bn-muted">{s.phone&&<span dir="ltr">{s.phone}</span>}{s.grade&&<> · پایه {gradeLabel[s.grade]??s.grade}</>}</p></div><div className="bn-meta">{s.blocked&&<BnBadge tone="red">حساب مسدود</BnBadge>}{!s.orders.length&&<BnBadge tone="gray">بدون سفارش</BnBadge>}</div></div>
      {s.orders.length>0&&<div className="bn-desk-orders">{s.orders.map(o=><div className="bn-desk-order" key={o.id}>
@@ -66,7 +69,8 @@ export default async function BiologyDesk({searchParams}:{searchParams:Promise<R
       </div></div>)}</div>}
      {free.length>0&&<details className="bn-desk-grant"><summary>+ اختصاص جزوه و ثبت فیش</summary><form action={deskGrant} encType="multipart/form-data" className="bn-form">{hidden}<input type="hidden" name="student" value={s.id}/>
       <div className="bn-grid"><label className="bn-field">جزوه<select name="note" required>{free.map(n=><option key={n.id} value={n.id}>{n.title}{!n.published?" (پنهان)":""}</option>)}</select></label>
-      <label className="bn-field">مبلغ پرداختی<select name="discount" defaultValue="40">{([0,40,60] as const).map(d=><option key={d} value={d}>{d===0?"قیمت کامل":`${fa(d)}٪ تخفیف`} — {free.length===1?toman(pay(free[0],d)):"طبق جزوه"}</option>)}</select></label></div>
+      <label className="bn-field">مبلغ پرداختی<select name="discount" defaultValue={can40?"40":"0"}>{([0,40,60] as const).map(d=><option key={d} value={d} disabled={d===40&&!can40}>{d===0?"قیمت کامل":`${fa(d)}٪ تخفیف`} — {free.length===1?toman(pay(free[0],d)):"طبق جزوه"}{d===40&&!can40?(used40?" (قبلاً گرفته)":" (ظرفیت تمام شد)"):""}</option>)}</select></label></div>
+      {!can40&&<p className="bn-muted">{used40?"این دانش‌آموز قبلاً با ۴۰٪ تخفیف خرید کرده است.":"ظرفیت ۴۰٪ تمام شده؛ فیش با قیمت کامل (یا کد ۶۰٪) ثبت می‌شود."}</p>}
       <BnFile name="receipt" accept="image/jpeg,image/png,image/webp" required shrink label="تصویر فیش واریزی" hint="عکس یا اسکرین‌شات فیش"/>
       <button className="bn-btn bn-accent">ثبت فیش و فعال‌سازی دسترسی</button></form></details>}
     </article>;})}</div>}
