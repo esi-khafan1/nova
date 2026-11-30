@@ -20,12 +20,10 @@ export function parseBiologyCatalog(value:unknown,baseUrl:string):BiologyCatalog
  * one is. */
 export const BIOLOGY_DISPLAY_CAP=100;
 export function displayDiscountRemaining(realRemaining:number):number{
+ // Owner's choice (2026-11-30): with 46 real slots left the site shows 43,
+ // then drops by one per 40% purchase. The last 3 real slots show 1; 0 only when none are left.
  const r=Math.max(0,Math.min(50,Math.floor(realRemaining)));if(r===0)return 0;
- const used=50-r;if(used===0)return BIOLOGY_DISPLAY_CAP;
- // Fixed, irregular offsets in {-1,0,+1}; a +1 never directly follows a -1, so
- // the shown number always drops between purchases and its parity looks random.
- const J=[0,0,-1,0,1,-1,-1,0,1,-1,-1,0,0,-1,-1,0,-1,-1,0,-1,-1,0,0,-1,-1,0,1,1,-1,-1,0,-1,-1,0,1,1,0,0,1,0,0,-1,-1,0,1,0,0,1,0,0,1];
- return Math.max(1,2*r+J[used]);
+ return Math.min(BIOLOGY_DISPLAY_CAP,Math.max(1,r-3));
 }
 
 /** Sales copy written by the owner, per note id. Prices here are the owner's
