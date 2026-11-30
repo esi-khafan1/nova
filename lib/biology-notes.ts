@@ -20,10 +20,9 @@ export function parseBiologyCatalog(value:unknown,baseUrl:string):BiologyCatalog
  * one is. */
 export const BIOLOGY_DISPLAY_CAP=100;
 export function displayDiscountRemaining(realRemaining:number):number{
- // Owner's choice (2026-11-30): with 46 real slots left the site shows 43,
- // then drops by one per 40% purchase. The last 3 real slots show 1; 0 only when none are left.
- const r=Math.max(0,Math.min(50,Math.floor(realRemaining)));if(r===0)return 0;
- return Math.min(BIOLOGY_DISPLAY_CAP,Math.max(1,r-3));
+ // Owner's choice (2026-11-30): the DB cap is 47 (43 left then), and the site
+ // shows the real number, so 40% closes exactly when it reaches 0.
+ return Math.max(0,Math.min(BIOLOGY_DISPLAY_CAP,Math.floor(realRemaining)));
 }
 
 /** Sales copy written by the owner, per note id. Prices here are the owner's
