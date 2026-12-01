@@ -28,6 +28,11 @@ export async function POST(request:NextRequest){
   if(body.action==='forgot'){
    // Never reveals whether the number has an account: the reply is the same
    // either way, and shouldCreateUser:false never makes a new user.
+   // Email/Google accounts may keep their mobile only in profiles.phone. This RPC
+   // attaches it, unconfirmed, to that single account when no auth user holds the
+   // number yet (it returns nothing, and does nothing on 0/>1 matches), so the
+   // OTP below reaches them; verifyOtp type 'sms' then confirms it.
+   await client.rpc('prepare_phone_recovery',{target_phone:phone!}).then(()=>undefined,()=>undefined);
    const {error}=await client.auth.signInWithOtp({phone:phone!,options:{shouldCreateUser:false,channel:'sms'}});
    if(error?.status===429)return reply(429,'برای دریافت کد جدید کمی صبر کن.');
    const response=reply(200,'اگر این شماره حساب داشته باشد، کد تأیید پیامک می‌شود.');
@@ -39,7 +44,7 @@ export async function POST(request:NextRequest){
    if(request.cookies.get(pendingCookie)?.value!==`forgot:${phone}`)return reply(400,"ابتدا دریافت کد را بزن.");
    if(typeof body.password!=='string'||body.password.length<8||body.password.length>128||!isEnglishPasswordInput(body.password))return reply(400,"رمز جدید باید بین ۸ تا ۱۲۸ کاراکتر و با صفحه‌کلید انگلیسی باشد.");
    const {data,error}=await client.auth.verifyOtp({phone:phone!,token:body.token,type:'sms'});
-   if(error||!data.session||normalizeMobile(data.user?.phone)!==phone)return reply(400,"کد صحیح نیست یا منقضی شده است.");
+   if(error||!data.session||!data.user?.phone_confirmed_at||normalizeMobile(data.user.phone)!==phone)return reply(400,"کد صحیح نیست یا منقضی شده است.");
    const {error:updateError}=await client.auth.updateUser({password:body.password});
    if(updateError&&updateError.code!=='same_password'){
     await client.auth.signOut({scope:'local'});
@@ -49,7 +54,11 @@ export async function POST(request:NextRequest){
   }
   const link=body.action==='link'||body.action==='verify-link';
   let currentId:string|undefined;
-  if(link){const {data:{user},error}=await client.auth.getUser();if(error||!user)return reply(401,"ابتدا وارد حساب خودت شو.");currentId=user.id;if(body.action==='link'&&user.phone_confirmed_at&&user.phone)return reply(409,'این حساب از قبل شمارهٔ تأییدشده دارد.');}
+  // The forgot step may have attached this account's profile mobile unconfirmed.
+  // GoTrue's updateUser({phone}) sends nothing for the account's own number, so
+  // such a link confirms it with the 'sms' confirmation code instead.
+  let ownPendingPhone=false;
+  if(link){const {data:{user},error}=await client.auth.getUser();if(error||!user)return reply(401,"ابتدا وارد حساب خودت شو.");currentId=user.id;if(body.action==='link'&&user.phone_confirmed_at&&user.phone)return reply(409,'این حساب از قبل شمارهٔ تأییدشده دارد.');ownPendingPhone=!user.phone_confirmed_at&&normalizeMobile(user.phone)===phone;}
   const verifying=body.action==='verify'||body.action==='verify-link';
   if(body.action==='resend'){
    if(request.cookies.get(pendingCookie)?.value!==`signup:${phone}`)return reply(400,'ابتدا ثبت‌نام را شروع کن.');
@@ -62,7 +71,7 @@ export async function POST(request:NextRequest){
    // A challenge must first have been requested through this same-browser flow.
    if(pending!==`${link?'link:'+currentId:'signup'}:${phone}`)return reply(400,"ابتدا دریافت کد را بزن.");
    if(!link&&(typeof body.password!=='string'||body.password.length<8||body.password.length>128||!isEnglishPasswordInput(body.password)))return reply(400,'رمز انتخاب‌شده معتبر نیست.');
-   const {data,error}=await client.auth.verifyOtp({phone:phone!,token:body.token,type:link?'phone_change':'sms'});
+   const {data,error}=await client.auth.verifyOtp({phone:phone!,token:body.token,type:link&&!ownPendingPhone?'phone_change':'sms'});
    if(error||!data.user?.phone_confirmed_at||normalizeMobile(data.user.phone)!==phone||(link&&data.user.id!==currentId))return reply(400,"کد صحیح نیست یا منقضی شده است.");
    const response=reply(200,link?"شماره به همین حساب متصل شد.":"شماره تأیید شد.");response.cookies.delete(pendingCookie);return response;
   }
@@ -75,7 +84,7 @@ export async function POST(request:NextRequest){
   }
   if(!phone)return reply(400,'شماره تلفن همراه معتبر وارد کن.');
   let error;
-  if(link){({error}=await client.auth.updateUser({phone}));}
+  if(link){({error}=ownPendingPhone?await client.auth.resend({type:'sms',phone}):await client.auth.updateUser({phone}));}
   else{
    const signupName=typeof body.fullName==='string'?body.fullName.trim().replace(/\s+/gu,' '):'';
    if(signupName.length<3||signupName.length>100||!/^\S+\s+\S+(?:\s+\S+)*$/u.test(signupName))return reply(400,"نام و نام خانوادگی را کامل وارد کن.");
