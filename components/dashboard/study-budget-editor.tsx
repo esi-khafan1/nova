@@ -92,12 +92,12 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
   }
 
   async function remove() {
-    if (!baseId || !window.confirm("بودجه از پنل دانش‌آموز و گزارش شما برداشته شود؟")) return;
+    if (!baseId || !window.confirm("کل بودجه با همهٔ ماه‌ها حذف شود؟ هیچ ماهی باقی نمی‌ماند.")) return;
     setSaving(true); setMessage({});
     const { error } = await createPlannerClient().rpc("study_budget_remove", { target_student: studentId, base_budget: baseId });
     setSaving(false);
     if (error) { setMessage({ error: "برداشتن بودجه انجام نشد؛ صفحه را تازه کن و دوباره امتحان کن." }); return; }
-    setBaseId(null); setRows([]); setEnd(""); setMessage({ success: "بودجه برداشته شد." }); router.refresh();
+    setBaseId(null); setRows([]); setEnd(""); setMessage({ success: "کل بودجه حذف شد." }); router.refresh();
   }
 
   const renderRow = (r: Row) => {
@@ -144,7 +144,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
     {orphanRows.length > 0 && <p className="sb-error">{fa(orphanRows.length)} ردیف در ماه‌هایی است که با تاریخ پایان جدید حذف شده‌اند. <button type="button" className="sb-link-button" onClick={() => setRows(previous => previous.filter(r => r.month_index < months.length))}>حذف این ردیف‌ها</button></p>}
     <div className="sb-actions">
       <button type="button" className="button" onClick={save} disabled={saving || !months.length}>{saving ? "در حال ذخیره…" : "ذخیرهٔ بودجه"}</button>
-      {baseId && <button type="button" className="sb-remove" onClick={remove} disabled={saving}>برداشتن بودجه</button>}
+      {baseId && <button type="button" className="sb-remove" onClick={remove} disabled={saving}>حذف کل بودجه (همهٔ ماه‌ها)</button>}
     </div>
     <div aria-live="polite">{message.error && <p className="sb-error" role="alert">{message.error}</p>}{message.success && <p className="sb-success">{message.success}</p>}</div>
     <p className="sb-note">ماه یا درسی که هدفی برایش ثبت نشود، به دانش‌آموز نشان داده نمی‌شود. اگر هیچ بودجه‌ای ثبت نشود، دانش‌آموز هیچ بخشی از بودجه را نمی‌بیند.</p>
