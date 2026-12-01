@@ -9,7 +9,10 @@ export type BudgetEntry = {
   id: string; month_index: number; kind: BudgetKind; title: string | null; subject: string; grade: number;
   chapters: string[]; done_chapters: string[]; target_tests: number; target_minutes: number;
   actual_minutes: number; actual_tests: number;
+  /** Cumulative minutes/tests at each day of the month that has a tick (from study_budget_get). */
+  daily?: BudgetDailyPoint[];
 };
+export type BudgetDailyPoint = { day: string; minutes: number; tests: number };
 export type StudyBudget = { id: string; start_date: string; end_date: string; updated_at: string; viewer: "student" | "counselor"; months: BudgetMonth[]; entries: BudgetEntry[] };
 export type BudgetCatalogSubject = { subject: string; grade: number; chapters: string[] };
 
@@ -139,3 +142,78 @@ export function parseStudyBudget(value: unknown): StudyBudget | null {
   if (typeof budget.id !== "string" || !Array.isArray(budget.months) || !Array.isArray(budget.entries)) return null;
   return budget;
 }
+
+// ---------------------------------------------------------------- line charts
+/** Every ISO day of a budget month, in order. */
+export function budgetMonthDays(month: BudgetMonth) {
+  const days: string[] = [];
+  for (let date = parseIsoDate(month.starts_on), i = 0; i < 32; i += 1, date = addDays(date, 1)) {
+    const iso = toIsoDate(date);
+    if (iso > month.ends_on) break;
+    days.push(iso);
+  }
+  return days;
+}
+
+/**
+ * How many days of the month have happened by `today` (today included):
+ * 0 before the month starts, all of them after it ends.
+ */
+export function elapsedBudgetDays(month: BudgetMonth, today: string) {
+  const days = budgetMonthDays(month);
+  if (today < month.starts_on) return 0;
+  if (today > month.ends_on) return days.length;
+  return daysBetween(month.starts_on, today) + 1;
+}
+
+/** «مسیر هدف»: a straight line from 0 at the month's start to 100% at the end of its last day; value k is the end of day k (0 = start). */
+export function idealBudgetSeries(dayCount: number) {
+  return Array.from({ length: dayCount + 1 }, (_, k) => dayCount ? k / dayCount : 0);
+}
+
+export type EntrySeries = { hours: number[] | null; tests: number[] | null };
+
+/**
+ * The student's cumulative progress for one row, as a share of its targets,
+ * from the month start (value 0) to the end of each elapsed day (values 1..n).
+ * Shown only up to today. The last point uses the row's totals, so a report
+ * ticked on a later day of the month counts at today's point and the line
+ * ends on the same % as the numbers on the card.
+ */
+export function entrySeries(entry: BudgetEntry, month: BudgetMonth, today: string): EntrySeries {
+  const days = budgetMonthDays(month);
+  const elapsed = elapsedBudgetDays(month, today);
+  const points = [...(entry.daily ?? [])].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+  const build = (pick: (p: BudgetDailyPoint) => number, target: number, total: number) => {
+    if (target <= 0 || elapsed === 0) return null;
+    const values = [0]; let cumulative = 0; let next = 0;
+    for (let k = 0; k < elapsed; k += 1) {
+      while (next < points.length && points[next].day <= days[k]) { cumulative = pick(points[next]); next += 1; }
+      values.push(Math.min(1, Math.max(0, (k === elapsed - 1 ? Math.max(cumulative, total) : cumulative) / target)));
+    }
+    return values;
+  };
+  return {
+    hours: build(p => Number(p.minutes) || 0, entry.target_minutes, entry.actual_minutes),
+    tests: build(p => Number(p.tests) || 0, entry.target_tests, entry.actual_tests),
+  };
+}
+
+/**
+ * Month overview line: at each elapsed day, the average over the month's rows
+ * of their hours/tests progress (each row averages the measures it has).
+ * Chapter ticks carry no date, so chapters are not in this line; rows that
+ * only have chapter targets are left out of it. Null when no row has an
+ * hours or tests target, or the month has not started.
+ */
+export function monthSeries(entries: BudgetEntry[], month: BudgetMonth, today: string): number[] | null {
+  const rows = entries.map(entry => entrySeries(entry, month, today))
+    .map(series => [series.hours, series.tests].filter((values): values is number[] => values !== null))
+    .filter(measures => measures.length > 0);
+  if (!rows.length) return null;
+  const length = rows[0][0].length;
+  return Array.from({ length }, (_, k) => rows.reduce((sum, measures) => sum + measures.reduce((a, m) => a + m[k], 0) / measures.length, 0) / rows.length);
+}
+
+/** Jalali day number of an ISO date ("۱۲"). */
+export const jalaliDayNumber = (iso: string) => persianNumber.format(persianParts(parseIsoDate(iso)).day);

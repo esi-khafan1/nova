@@ -3,31 +3,47 @@ import { useEffect, useMemo, useState } from "react";
 import { createPlannerClient } from "@/lib/planner-api-client";
 import { persianNumber } from "@/lib/persian-date";
 import {
-  budgetMonthName, budgetMonthRange, budgetSubjectLabel, defaultBudgetMonth, entryProgress, hasBudgetTargets,
-  hoursText, monthProgress, percentText, visibleBudgetMonths, type BudgetEntry, type StudyBudget,
+  budgetMonthDays, budgetMonthName, budgetMonthRange, budgetSubjectLabel, defaultBudgetMonth, elapsedBudgetDays, entryProgress, entrySeries,
+  hasBudgetTargets, hoursText, idealBudgetSeries, monthProgress, monthSeries, percentText, visibleBudgetMonths,
+  type BudgetEntry, type BudgetMonth, type StudyBudget,
 } from "@/lib/study-budget";
+import { BudgetLineChart, type ChartLine } from "@/components/dashboard/study-budget-chart";
 
 const fa = (value: number) => persianNumber.format(value);
 
-function Bar({ label, value, detail, tone }: { label: string; value: number; detail: string; tone: "hours" | "tests" | "chapters" }) {
-  return <div className={`sb-bar sb-${tone}`}>
-    <div><span>{label} · <b>{percentText(value)}</b></span><span>{detail}</span></div>
-    <div className="sb-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}><i style={{ width: `${value * 100}%` }}/></div>
+/** One of the three measures (ساعت / تست / فصل‌ها) as a number; its colour matches its line in the chart. */
+function Stat({ label, value, detail, tone }: { label: string; value: number; detail: string; tone: "hours" | "tests" | "chapters" }) {
+  return <div className={`sb-stat sb-${tone}`}>
+    <span><i aria-hidden="true"/>{label}</span>
+    <b>{percentText(value)}</b>
+    <small>{detail}</small>
   </div>;
 }
 
-function EntryCard({ entry, canTick, onTick, busy }: { entry: BudgetEntry; canTick: boolean; onTick: (entry: BudgetEntry, chapter: string, done: boolean) => void; busy: boolean }) {
+/** Chart context shared by every card of the selected month. */
+type ChartContext = { month: BudgetMonth; today: string; days: string[]; ideal: number[]; todayIndex: number | null; started: boolean; actualLabel: string };
+
+function EntryCard({ entry, canTick, onTick, busy, chart }: { entry: BudgetEntry; canTick: boolean; onTick: (entry: BudgetEntry, chapter: string, done: boolean) => void; busy: boolean; chart: ChartContext }) {
   const p = entryProgress(entry);
   if (p.overall === null) return null;
   const subject = budgetSubjectLabel(entry.subject, entry.grade);
+  const series = chart.started ? entrySeries(entry, chart.month, chart.today) : { hours: null, tests: null };
+  const lines: ChartLine[] = [
+    ...(series.hours ? [{ key: "hours", label: `${chart.actualLabel} · ساعت`, values: series.hours, tone: "hours" as const }] : []),
+    ...(series.tests ? [{ key: "tests", label: `${chart.actualLabel} · تست`, values: series.tests, tone: "tests" as const }] : []),
+  ];
   return <article className="sb-card">
     <div className="sb-card-head">
       <h4>{entry.kind === "review" ? entry.title : subject}{entry.kind === "review" && <small>{subject}</small>}</h4>
       <span className="sb-overall">{percentText(p.overall)}<small>کل</small></span>
     </div>
-    {p.hours !== null && <Bar tone="hours" label="ساعت مطالعه" value={p.hours} detail={`${hoursText(entry.actual_minutes)} از ${hoursText(entry.target_minutes)}`}/>}
-    {p.tests !== null && <Bar tone="tests" label="تست" value={p.tests} detail={`${fa(entry.actual_tests)} از ${fa(entry.target_tests)} تست`}/>}
-    {p.chapters !== null && <Bar tone="chapters" label="فصل‌ها" value={p.chapters} detail={`${fa(p.done)} از ${fa(p.total)} فصل`}/>}
+    <div className="sb-stats">
+      {p.hours !== null && <Stat tone="hours" label="ساعت" value={p.hours} detail={`${hoursText(entry.actual_minutes)} از ${hoursText(entry.target_minutes)}`}/>}
+      {p.tests !== null && <Stat tone="tests" label="تست" value={p.tests} detail={`${fa(entry.actual_tests)} از ${fa(entry.target_tests)} تست`}/>}
+      {p.chapters !== null && <Stat tone="chapters" label="فصل‌ها" value={p.chapters} detail={`${fa(p.done)} از ${fa(p.total)} فصل`}/>}
+    </div>
+    {lines.length > 0 && <BudgetLineChart compact days={chart.days} lines={lines} ideal={chart.ideal} todayIndex={chart.todayIndex}
+      label={`نمودار پیشرفت ${entry.kind === "review" ? entry.title : subject} در ${budgetMonthName(chart.month)}`}/>}
     {entry.chapters.length > 0 && <ul className="sb-chapter-list" aria-label={`فصل‌های ${subject}`}>{entry.chapters.map(chapter => {
       const done = entry.done_chapters.includes(chapter);
       return <li key={chapter} className={done ? "sb-done" : undefined}>{canTick
@@ -58,6 +74,11 @@ export function StudyBudgetView({ budget, today, audience }: { budget: StudyBudg
   const name = budgetMonthName(month);
   const isCurrent = month.starts_on <= today && today <= month.ends_on;
   const canTick = audience === "counselor" && current.viewer === "counselor";
+  const days = budgetMonthDays(month);
+  const elapsed = elapsedBudgetDays(month, today);
+  const chart: ChartContext = { month, today, days, ideal: idealBudgetSeries(days.length), todayIndex: isCurrent ? elapsed : null,
+    started: elapsed > 0, actualLabel: audience === "counselor" ? "پیشرفت دانش‌آموز" : "پیشرفت تو" };
+  const overview = chart.started ? monthSeries(rows, month, today) : null;
 
   async function tick(entry: BudgetEntry, chapter: string, done: boolean) {
     setBusy(true); setError("");
@@ -85,11 +106,17 @@ export function StudyBudgetView({ budget, today, audience }: { budget: StudyBudg
     })}</div>}
     {total !== null && <div className="sb-total">
       <div><strong>{percentText(total)} از بودجهٔ {name}</strong><span>میانگین پیشرفت درس‌ها و پارت‌های این ماه</span></div>
-      <div className="sb-track" role="progressbar" aria-label={`پیشرفت بودجهٔ ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(total * 100)}><i style={{ width: `${total * 100}%` }}/></div>
+      {overview
+        ? <>
+          <BudgetLineChart days={days} lines={[{ key: "overall", label: chart.actualLabel, values: overview, tone: "overall" }]} ideal={chart.ideal}
+            todayIndex={chart.todayIndex} label={`نمودار پیشرفت روزانهٔ بودجهٔ ${name}`}/>
+          <p className="sb-chart-note">خط ماه از ساعت و تست درس‌ها ساخته می‌شود؛ فصل‌ها تاریخ ندارند و فقط در درصد کل بالا حساب شده‌اند.</p>
+        </>
+        : <div className="sb-track" role="progressbar" aria-label={`پیشرفت بودجهٔ ${name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(total * 100)}><i style={{ width: `${total * 100}%` }}/></div>}
     </div>}
     {error && <p className="sb-error" role="alert">{error}</p>}
-    {subjects.length > 0 && <div className="sb-grid">{subjects.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy}/>)}</div>}
-    {reviews.length > 0 && <><h3 className="sb-sub">پارت‌های جمع‌بندی {name}</h3><div className="sb-grid">{reviews.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy}/>)}</div></>}
+    {subjects.length > 0 && <div className="sb-grid">{subjects.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy} chart={chart}/>)}</div>}
+    {reviews.length > 0 && <><h3 className="sb-sub">پارت‌های جمع‌بندی {name}</h3><div className="sb-grid">{reviews.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy} chart={chart}/>)}</div></>}
     <p className="sb-note">{canTick
       ? "ساعت و تست از تیک‌های دانش‌آموز در برنامه‌های هفتگی همین بازه حساب می‌شود. فصل‌ها فقط با علامت شما انجام‌شده حساب می‌شوند."
       : "ساعت و تست از گزارش‌هایی که در برنامهٔ هفتگی ثبت می‌کنی حساب می‌شود. فصل‌ها را مشاورت بعد از بررسی علامت می‌زند."}</p>
