@@ -16,7 +16,7 @@ function dayLabel(iso: string, full: boolean) {
 
 /**
  * Progress line chart across a budget month (inline SVG, no chart library).
- * Time runs right to left like the page. Value k of every series is the end
+ * Time runs left to right so progress rises. Value k of every series is the end
  * of day k (0 = the month's start); actual lines stop at today, the dashed
  * «مسیر هدف» line runs 0 → 100% over the whole month. Tapping a day (or arrow
  * keys) shows that day's numbers under the chart.
@@ -42,10 +42,10 @@ export function BudgetLineChart({ days, lines, ideal, todayIndex, label, compact
   if (!n || !lines.length) return null;
 
   const height = compact ? 150 : 190;
-  const pad = { top: 18, bottom: 28, right: 40, left: 14 };
+  const pad = { top: 18, bottom: 28, right: 14, left: 40 };
   const plotW = Math.max(40, width - pad.left - pad.right);
   const plotH = height - pad.top - pad.bottom;
-  const x = (k: number) => width - pad.right - (k / n) * plotW;
+  const x = (k: number) => pad.left + (k / n) * plotW;
   const y = (v: number) => pad.top + (1 - Math.min(1, Math.max(0, v))) * plotH;
   const path = (values: number[]) => values.map((v, k) => `${k ? "L" : "M"}${x(k).toFixed(1)},${y(v).toFixed(1)}`).join("");
   const step = n > 20 ? 7 : n > 10 ? 5 : 2;
@@ -59,8 +59,8 @@ export function BudgetLineChart({ days, lines, ideal, todayIndex, label, compact
     return `${dayLabel(days[k - 1], true)}: ${actual.length ? actual.join(" · ") : "هنوز به این روز نرسیده‌ایم"} · ${idealLineLabel} ${percentText(ideal[k] ?? 0)}`;
   };
   const onKey = (event: KeyboardEvent<SVGSVGElement>) => {
-    if (event.key === "ArrowLeft") { event.preventDefault(); setPicked(Math.min(n, selected + 1)); }
-    if (event.key === "ArrowRight") { event.preventDefault(); setPicked(Math.max(1, selected - 1)); }
+    if (event.key === "ArrowRight") { event.preventDefault(); setPicked(Math.min(n, selected + 1)); }
+    if (event.key === "ArrowLeft") { event.preventDefault(); setPicked(Math.max(1, selected - 1)); }
   };
   const summary = `${label}. ${lines.map(line => `${line.label} تا ${todayIndex !== null ? "امروز" : "پایان ماه"} ${percentText(line.values[line.values.length - 1])}`).join("، ")}؛ ${idealLineLabel} ${percentText(ideal[todayIndex ?? n] ?? 1)}.`;
 
@@ -73,9 +73,9 @@ export function BudgetLineChart({ days, lines, ideal, todayIndex, label, compact
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} direction="ltr" role="img" aria-label={summary} tabIndex={0} onKeyDown={onKey}>
         {[0, 0.5, 1].map(v => <g key={v}>
           <line x1={pad.left} x2={width - pad.right} y1={y(v)} y2={y(v)} stroke="#e3ecf7" strokeWidth={1}/>
-          <text x={width - pad.right + 6} y={y(v) + 4} fontSize={11} fill="#5a7390" direction="rtl" textAnchor="end">{percentText(v)}</text>
+          <text x={pad.left - 6} y={y(v) + 4} fontSize={11} fill="#5a7390" textAnchor="end">{percentText(v)}</text>
         </g>)}
-        {ticks.map((k, i) => <text key={k} x={i === 0 ? x(k) + 6 : x(k)} y={height - 6} fontSize={11} fill="#5a7390" direction="rtl" textAnchor={i === 0 ? "start" : i === ticks.length - 1 && k === n ? "end" : "middle"}>
+        {ticks.map((k, i) => <text key={k} x={x(k)} y={height - 6} fontSize={11} fill="#5a7390" textAnchor={i === 0 ? "start" : i === ticks.length - 1 && k === n ? "end" : "middle"}>
           {dayLabel(days[k - 1], i === 0 || monthOf(k) !== monthOf(ticks[i - 1]))}
         </text>)}
         {todayIndex !== null && todayIndex > 0 && <g>
