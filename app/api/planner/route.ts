@@ -13,6 +13,8 @@ const operations = new Set([
   'planner_spaced_reviews_week', 'planner_set_spaced_review_completed', 'planner_cancel_spaced_review',
   'planner_list_presets', 'planner_save_preset', 'planner_delete_preset',
   'planner_list_topics', 'planner_topic_history', 'planner_list_topic_chapters',
+  // Annual study budget: each RPC checks the caller is the assigned counselor.
+  'study_budget_save', 'study_budget_set_chapter', 'study_budget_remove',
 ]);
 const maxBytes = 6 * 1024 * 1024;
 const response = (body: unknown, status = 200) => Response.json(body, {status, headers: {'Cache-Control': 'no-store'}});

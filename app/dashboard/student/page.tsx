@@ -11,12 +11,13 @@ import { loadStudentDashboard } from "@/lib/load-student-dashboard";
 import { requiredStudentFieldsIssue, requiredStudentNameIssue } from "@/lib/registration";
 import { tehranToday } from "@/lib/student-planning";
 import type { StudentPlanExam } from "@/lib/student-plan-exams";
+import { parseStudyBudget } from "@/lib/study-budget";
 
 export default async function StudentDashboard() {
   // The zero-identity-argument RPC enforces student role/activation/RLS itself.
   // Never render its data until fresh getUser + profile checks also succeed.
   const authPromise = requireProfile(["student"], true);
-  const [auth, loaded, account, assignedExams] = await Promise.all([
+  const [auth, loaded, account, assignedExams, budget] = await Promise.all([
     authPromise,
     loadStudentDashboard(),
     authPromise.then(({ supabase, profile, user }) =>
@@ -42,6 +43,13 @@ export default async function StudentDashboard() {
       });
       return { exams: effectiveExams, attemptIds: [...submittedIds], failed: Boolean(examsError || attemptsError || extensionsError) };
     }).catch(() => ({ exams: [] as StudentPlanExam[], attemptIds: [] as string[], failed: true })),
+    // Annual budget written by the counselor. The RPC returns null when there is
+    // none; any failure also shows nothing (no empty budget chart for students).
+    authPromise.then(async ({ supabase, profile }) => {
+      if (profile.registration_status !== "active") return null;
+      const { data, error } = await supabase.rpc("study_budget_get", { target_student: profile.id });
+      return error ? null : parseStudyBudget(data);
+    }).catch(() => null),
   ]);
   const { profile } = auth;
   const active = profile.registration_status === "active";
@@ -57,6 +65,6 @@ export default async function StudentDashboard() {
     <StudentServiceNotice status={profile.registration_status} grade={profile.grade} studyField={profile.study_field}/>
     {completionIssue && <StudentProfileCompletionNotice issue={completionIssue} active={active} focusName={Boolean(account && requiredStudentNameIssue(account.values))}/>}
     <StudentDashboardRefresh currentDate={tehranToday()}/>
-    {failed ? <section className="portal-card portal-alert error" role="alert"><h1>برنامه‌ها و آزمون‌ها فعلاً کامل دریافت نشدند</h1><p>دوباره صفحه را باز کن. این پیام به معنی نداشتن برنامه، آزمون یا گزارش نیست.</p><a href="/dashboard/student">تلاش دوباره</a></section> : <StudentPlanningPanel audience="student" studentId={profile.id} plans={plans} completions={completions} routineCompletions={active && !failed ? loaded.routineCompletions : []} dailyNotes={dailyNotes} exams={assignedExams.exams} submittedExamIds={assignedExams.attemptIds} today={tehranToday()} profile={{ full_name: profile.full_name, grade: profile.grade, study_field: profile.study_field }}/>}
+    {failed ? <section className="portal-card portal-alert error" role="alert"><h1>برنامه‌ها و آزمون‌ها فعلاً کامل دریافت نشدند</h1><p>دوباره صفحه را باز کن. این پیام به معنی نداشتن برنامه، آزمون یا گزارش نیست.</p><a href="/dashboard/student">تلاش دوباره</a></section> : <StudentPlanningPanel audience="student" studentId={profile.id} plans={plans} completions={completions} routineCompletions={active && !failed ? loaded.routineCompletions : []} dailyNotes={dailyNotes} exams={assignedExams.exams} submittedExamIds={assignedExams.attemptIds} today={tehranToday()} budget={budget} profile={{ full_name: profile.full_name, grade: profile.grade, study_field: profile.study_field }}/>}
   </DashboardShell>;
 }

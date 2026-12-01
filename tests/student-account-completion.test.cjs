@@ -66,6 +66,7 @@ async function dashboard(options) {
     '@/components/dashboard/student-dashboard-refresh': { StudentDashboardRefresh: () => null },
     '@/lib/load-student-dashboard': { loadStudentDashboard: async () => ({ failed: false, studentId: 'student-id', active: true, plans: [], completions: [] }) },
     '@/lib/student-planning': { tehranToday: () => '2026-10-30' },
+    '@/lib/study-budget': { parseStudyBudget: () => null },
   });
   return renderToStaticMarkup(await Page());
 }

@@ -159,3 +159,97 @@
 
 /* Published routines are separate from timed study activities. */
 .sp-routines{display:grid;gap:12px;margin:24px 0}.sp-routines>h3{margin:0}.sp-routine-task{display:flex;justify-content:space-between;align-items:center;gap:16px}.sp-routine-task p{margin:6px 0;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}.sp-routine-task>div:first-child{min-width:0}.sp-routine-task .sp-readonly{margin:0;border:0;padding:0}@media(max-width:600px){.sp-routine-task{align-items:flex-start;flex-direction:column}}
+
+/* Annual study budget (بودجه‌بندی سالانه): student/counselor view and counselor editor */
+.sb-budget{border:1px solid var(--sp-line,#ccddf3);border-radius:16px;background:#fff;padding:24px;margin:0 0 32px;color:var(--sp-ink,#15324f)}
+.sb-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+.sb-heading h2{margin:4px 0 0;font-size:22px}
+@media(min-width:901px){.sb-picker fieldset{position:absolute;inset-inline:0;top:100%;z-index:20;box-shadow:0 12px 32px rgba(21,50,79,.16)}}
+.sb-heading p{margin:4px 0 0;font-size:14px;color:var(--sp-copy,#496582)}
+.sb-eyebrow{font-size:14px;color:var(--sp-orange,#aa4307);font-weight:700}
+.sb-months{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:20px;scrollbar-width:thin}
+.sb-months button{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:132px;min-height:64px;padding:10px 14px;border:1px solid var(--sp-line,#ccddf3);border-radius:12px;background:#fff;color:var(--sp-ink,#15324f);font:inherit;font-size:14px;cursor:pointer;text-align:right}
+.sb-months button[aria-pressed=true]{border:2px solid var(--sp-blue,#1e5faf);background:var(--sp-ice,#eef5ff)}
+.sb-months button strong{font-size:15px}
+.sb-months button small{font-size:12px;color:var(--sp-copy,#496582)}
+.sb-current{display:inline-block;margin-inline-start:6px;padding:0 8px;border-radius:999px;background:#fff1e6;color:var(--sp-orange,#aa4307);font-size:12px;font-weight:700}
+.sb-total{display:grid;gap:10px;padding:20px;border-radius:14px;background:var(--sp-ice,#eef5ff);border-top:3px solid #ff7a18;margin-bottom:24px}
+.sb-total>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sb-total strong{font-size:20px}
+.sb-total span{font-size:14px;color:var(--sp-copy,#496582)}
+.sb-track{position:relative;height:12px;border-radius:6px;background:#dae6f5;overflow:hidden}
+.sb-track>i{position:absolute;inset-block:0;inset-inline-start:0;border-radius:6px;background:var(--sp-blue,#1e5faf);transition:width .3s ease}
+.sb-total .sb-track{height:14px}
+.sb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.sb-card{display:flex;flex-direction:column;gap:12px;border:1px solid var(--sp-line,#ccddf3);border-radius:14px;padding:18px;background:#fff;min-width:0}
+.sb-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sb-card-head h4{margin:0;font-size:16px;line-height:1.7}
+.sb-card-head small{display:block;font-size:13px;color:var(--sp-copy,#496582);font-weight:400}
+.sb-overall{flex:0 0 auto;min-width:64px;text-align:center;padding:4px 10px;border-radius:10px;background:var(--sp-ice,#eef5ff);font-weight:800;color:var(--sp-blue,#1e5faf)}
+.sb-overall small{display:block;font-size:11px;font-weight:400;color:var(--sp-copy,#496582)}
+.sb-bar{display:grid;gap:4px}
+.sb-bar>div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--sp-copy,#496582)}
+.sb-bar>div:first-child b{color:var(--sp-ink,#15324f);font-weight:700}
+.sb-hours .sb-track>i{background:#1e5faf}
+.sb-tests .sb-track>i{background:#c65308}
+.sb-chapters .sb-track>i{background:#288364}
+.sb-chapter-list{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.sb-chapter-list li{font-size:12px;line-height:1.7;padding:2px 10px;border-radius:999px;border:1px solid var(--sp-line,#ccddf3);background:#fff;color:var(--sp-copy,#496582)}
+.sb-chapter-list li.sb-done{border-color:#9fd3bd;background:#eaf7f0;color:#1d6b4c}
+.sb-chapter-list label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
+.sb-chapter-list input{accent-color:#288364;width:16px;height:16px}
+.sb-budget .sb-sub,.sb-editor .sb-sub{margin:28px 0 12px;font-size:17px}
+.sb-budget .sb-note,.sb-editor .sb-note{font-size:13px;color:var(--sp-copy,#496582);margin:16px 0 0;line-height:2}
+.sb-error{font-size:13px;color:#b42318;margin:0}
+@media(max-width:700px){
+ .sb-budget{padding:18px 14px;border-radius:14px}
+ .sb-heading{flex-direction:column}
+ .sb-heading h2{font-size:19px}
+ .sb-grid{grid-template-columns:1fr}
+ .sb-months button{min-width:116px}
+}
+/* counselor editor */
+.sb-editor{margin-bottom:32px}
+.sb-dates{display:grid;grid-template-columns:repeat(2,minmax(0,240px)) 1fr;gap:16px;align-items:end;margin-bottom:20px}
+.sb-dates label{display:grid;gap:6px;font-size:14px;color:var(--sp-ink,#15324f)}
+.sb-dates p{margin:0;font-size:14px;color:var(--sp-copy,#496582)}
+.sb-month-editor{border:1px solid var(--sp-line,#ccddf3);border-radius:14px;padding:18px;background:#fbfdff}
+.sb-month-title{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.sb-month-title h3{margin:0;font-size:18px}
+.sb-month-title h3 small{font-size:13px;font-weight:400;color:var(--sp-copy,#496582);margin-inline-start:8px}
+.sb-month-title button,.sb-add,.sb-picker-tools button,.sb-link-button{border:1px solid var(--sp-line,#ccddf3);background:#fff;color:var(--sp-blue,#1e5faf);border-radius:10px;padding:8px 14px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
+.sb-add{border-style:dashed;width:100%;margin-top:4px}
+.sb-add:disabled{opacity:.5;cursor:not-allowed}
+.sb-link-button{min-height:32px;padding:2px 10px;color:#b42318}
+.sb-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.6fr) 110px 110px auto;gap:12px;align-items:end;padding:14px;border:1px solid var(--sp-line,#ccddf3);border-radius:12px;background:#fff;margin-bottom:10px}
+.sb-review-row{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.4fr) 110px 110px auto}
+.sb-row label,.sb-field-label{display:grid;gap:6px;font-size:13px;color:var(--sp-copy,#496582)}
+.sb-row input,.sb-row select{width:100%;min-height:44px;border:1px solid var(--sp-line,#ccddf3);border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;color:var(--sp-ink,#15324f);background:#fff}
+.sb-wide{min-width:0}
+.sb-field-label{margin-bottom:6px}
+.sb-picker{position:relative}
+.sb-picker summary{min-height:44px;display:flex;align-items:center;padding:8px 12px;border:1px solid var(--sp-line,#ccddf3);border-radius:10px;cursor:pointer;font-size:14px;color:var(--sp-ink,#15324f);background:#fff;list-style:none}
+.sb-picker summary::after{content:"⌄";margin-inline-start:auto;color:var(--sp-copy,#496582)}
+.sb-picker[open] summary{border-color:var(--sp-blue,#1e5faf)}
+.sb-picker fieldset{border:1px solid var(--sp-line,#ccddf3);border-radius:10px;margin:6px 0 0;padding:10px;max-height:260px;overflow:auto;background:#fff;display:grid;gap:4px}
+.sb-picker fieldset label{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--sp-ink,#15324f);min-height:32px}
+.sb-picker fieldset input{width:16px;height:16px;min-height:0;margin-top:5px;accent-color:var(--sp-blue,#1e5faf)}
+.sb-picker p{font-size:13px;margin:6px 0 0;color:var(--sp-copy,#496582)}
+.sb-picker-tools{display:flex;gap:8px;margin-bottom:4px}
+.sb-picker-tools button{min-height:30px;padding:2px 10px;font-size:12px}
+.sb-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sb-remove{border:1px solid #f1c4bf;background:#fff;color:#b42318;border-radius:10px;padding:8px 14px;min-height:44px;font:inherit;font-size:14px;cursor:pointer}
+.sb-actions{display:flex;gap:12px;align-items:center;margin-top:20px;flex-wrap:wrap}
+.sb-success{font-size:14px;color:#1d6b4c;margin:12px 0 0}
+.sb-editor .sb-error{margin-top:12px}
+@media(max-width:900px){
+ .sb-row,.sb-review-row{grid-template-columns:1fr 1fr}
+ .sb-row .sb-wide{grid-column:1/-1}
+ .sb-row .sb-remove{grid-column:1/-1}
+ .sb-dates{grid-template-columns:1fr 1fr}
+ .sb-dates p{grid-column:1/-1}
+}
+@media(max-width:600px){
+ .sb-dates{grid-template-columns:1fr}
+ .sb-month-editor{padding:12px}
+}
