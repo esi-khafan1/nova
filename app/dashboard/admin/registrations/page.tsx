@@ -1,7 +1,6 @@
 import { requireProfile } from "@/lib/auth";
 import { hasSuperAdminAccess } from "@/lib/super-admin";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
-import { StudentRenewalRequests } from "@/components/dashboard/student-renewal-requests";
 import { RegistrationDirectory } from "@/components/dashboard/registration-directory";
 import { provinces } from "@/lib/registration";
 
@@ -39,7 +38,7 @@ export default async function Registrations({
         <p className="portal-alert error" role="alert">
           تخصیص انجام نشد؛ این دکمه فقط برای دانش‌آموزی است که از قبل فعال و بدون مشاور باشد. مشاور انتخابی هم باید تأییدشده باشد.
         </p>
-      ) : params.error && !["disable", "resume", "reassign", "course", "course-change", "plan-review"].includes(params.error) ? (
+      ) : params.error && !["disable", "resume", "reassign", "course", "course-change", "plan-review", "renewal-upload"].includes(params.error) ? (
         <p className="portal-alert error" role="alert">
           فعال‌سازی انجام نشد؛ اگر فیشی ارسال شده، باید همان فیش را بررسی کنی و وضعیت ثبت‌نام آمادهٔ تأیید باشد. بدون فیش، اطلاعات حساب و راه تماس تأییدشده لازم است. صفحه را تازه کن و دوباره بررسی کن.
         </p>
@@ -72,7 +71,8 @@ export default async function Registrations({
 
       {params.renewal_error && <p className="portal-alert error" role="alert">ثبت بررسی تمدید انجام نشد؛ صفحه را تازه کن.</p>}
       {params.renewal_reviewed && <p className="portal-alert success" role="status">فیش تمدید تأیید شد؛ پیام تمدید از پنل دانش‌آموز برداشته شد و شمارش برنامه‌ها از نو شروع می‌شود.</p>}
-      {params.review === "continuation" && <StudentRenewalRequests outsideReviewOnly />}
+      {params.renewal_uploaded && <p className="portal-alert success" role="status">فیش ثبت شد؛ بعد از بررسی، «ادامهٔ خدمات تأیید شد» را بزن.</p>}
+      {params.error === "renewal-upload" && <p className="portal-alert error" role="alert">ثبت فیش انجام نشد؛ دانش‌آموز باید فعال باشد، دوره‌اش مشخص باشد و فیش دیگری در انتظار نداشته باشد.</p>}
       <RegistrationDirectory audience="admin" province={provinces.includes(params.province??"") ? params.province : undefined} reviewOnly={params.review === "continuation"} search={(params.q ?? "").trim().slice(0, 120)} pageParam={params.page} />
     </DashboardShell>
   );

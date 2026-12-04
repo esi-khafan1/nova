@@ -14,6 +14,7 @@ import {
   changeStudentCourse,
   continueStudentPlanServiceReview,
   approveRenewalAndContinue,
+  uploadRenewalReceipt,
 } from "@/app/dashboard/admin/registrations/actions";
 import { ActivationSubmitButton } from "@/components/dashboard/activation-submit-button";
 import { AdminFinalCoursePicker } from "@/components/dashboard/admin-final-course-picker";
@@ -182,8 +183,21 @@ export async function RegistrationDirectory({
                       {reviewOnly ? (() => {
                         const renewal = renewals.get(row.student_id);
                         if (renewalsFailed) return <small role="alert">فیش‌های تمدید دریافت نشد؛ صفحه را تازه کن.</small>;
-                        if (!renewal) return <small>فیش ارسال نشده</small>;
+                        if (!renewal) return <>
+                          <small>فیش ارسال نشده</small>
+                          {isActive && <RequiredFieldsForm action={uploadRenewalReceipt} className="registration-receipt-upload">
+                            {directoryContext}
+                            <input name="student_id" type="hidden" value={row.student_id} />
+                            <label>
+                              <span>بارگذاری فیش دریافت‌شده در تلگرام</span>
+                              <input name="receipt" type="file" accept="image/jpeg,image/png,image/webp" required data-required-message="لطفاً فیش را انتخاب کن" aria-label={`عکس فیش ${row.full_name || "دانش‌آموز"}`} />
+                            </label>
+                            <small>عکس JPG، PNG یا WebP تا ۵ مگابایت.</small>
+                            <button type="submit" className="button button-secondary">ثبت فیش برای این دانش‌آموز</button>
+                          </RequiredFieldsForm>}
+                        </>;
                         return <>
+                          <small className="registration-priority-label">فیش ارسال شده</small>
                           <Link href={`/api/renewals/${renewal.id}/receipt`} target="_blank" rel="noopener">مشاهده فیش واریزی</Link>
                           <small>مبلغ واریز: {renewal.payable_price.toLocaleString("fa-IR")} تومان{renewal.discount_percent > 0 ? ` · تخفیف ${renewal.discount_percent.toLocaleString("fa-IR")}٪` : ""}</small>
                         </>;

@@ -209,6 +209,31 @@ export async function continueStudentPlanServiceReview(fd: FormData) {
   directoryRedirect(fd, "review=continuation&plan_review_continued=1");
 }
 
+// Admin uploads a renewal receipt (e.g. received on Telegram) for an active student in the review list.
+export async function uploadRenewalReceipt(fd: FormData) {
+  const { supabase } = await requireProfile(["admin"]);
+  const studentId = String(fd.get("student_id") ?? "");
+  const file = fd.get("receipt");
+  if (!uuidPattern.test(studentId) || !(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024) {
+    directoryRedirect(fd, "error=renewal-upload");
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = receiptImageType(bytes);
+  if (!type) directoryRedirect(fd, "error=renewal-upload");
+  const path = `${studentId}/renewal/${crypto.randomUUID()}.${type.extension}`;
+  const bucket = supabase.storage.from("registration-receipts");
+  const { error: uploadError } = await bucket.upload(path, bytes, { contentType: type.mime, upsert: false });
+  if (uploadError) directoryRedirect(fd, "error=renewal-upload");
+  const name = (file.name.split(/[\\/]/).pop() ?? "").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 150) || `receipt.${type.extension}`;
+  // Nothing is ever deleted here; an unrecorded upload just stays private and unlinked.
+  const { error } = await supabase.rpc("admin_submit_student_renewal_receipt", {
+    target_student_id: studentId, new_receipt_path: path, new_receipt_name: name,
+  });
+  if (error) directoryRedirect(fd, "error=renewal-upload");
+  revalidateRegistrationPaths();
+  directoryRedirect(fd, "renewal_uploaded=1");
+}
+
 // Review-list shortcut: approve the renewal receipt and continue service in one press.
 export async function approveRenewalAndContinue(fd: FormData) {
   const { supabase } = await requireProfile(["admin"]);
