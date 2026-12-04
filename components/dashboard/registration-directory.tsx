@@ -13,6 +13,7 @@ import {
   changeStudentCounselor,
   changeStudentCourse,
   continueStudentPlanServiceReview,
+  approveRenewalAndContinue,
 } from "@/app/dashboard/admin/registrations/actions";
 import { ActivationSubmitButton } from "@/components/dashboard/activation-submit-button";
 import { AdminFinalCoursePicker } from "@/components/dashboard/admin-final-course-picker";
@@ -29,6 +30,9 @@ export async function RegistrationDirectory({
   const { supabase } = await requireProfile(["admin"]);
   let directory: Awaited<ReturnType<typeof loadRegistrationPage>>;
   let counselors: { id: string; full_name: string }[] = [];
+  type PendingRenewal = { id: string; student_id: string; payable_price: number; discount_percent: number; created_at: string };
+  const renewals = new Map<string, PendingRenewal>();
+  let renewalsFailed = false;
   try {
     const [page, counselorResult] = await Promise.all([
       loadRegistrationPage(supabase, {search, province, reviewOnly, page: parseRegistrationPage(pageParam)}),
@@ -36,6 +40,11 @@ export async function RegistrationDirectory({
         .eq("role","counselor").eq("counselor_profiles.approval_status","approved").order("full_name"),
     ]);
     directory = page;
+    if (reviewOnly) {
+      const { data: renewalData, error: renewalError } = await supabase.rpc("admin_list_student_renewals");
+      if (renewalError || !Array.isArray(renewalData)) renewalsFailed = true;
+      else for (const r of renewalData as PendingRenewal[]) renewals.set(r.student_id, r);
+    }
     if (counselorResult.error) return <p className="portal-alert error" role="alert">فهرست مشاورها دریافت نشد؛ برای جلوگیری از تخصیص ناقص، دوباره تلاش کن.</p>;
     counselors = (counselorResult.data ?? []) as {id:string; full_name:string}[];
   } catch {
@@ -170,7 +179,17 @@ export async function RegistrationDirectory({
                           : registrationLabels[row.registration_status] ??
                             row.registration_status}
                       </strong>
-                      {row.receipt_path ? (
+                      {reviewOnly ? (() => {
+                        const renewal = renewals.get(row.student_id);
+                        if (renewalsFailed) return <small role="alert">فیش‌های تمدید دریافت نشد؛ صفحه را تازه کن.</small>;
+                        if (!renewal) return <small>فیش تمدید هنوز ارسال نشده</small>;
+                        return <>
+                          <small className="registration-priority-label">فیش تمدید جدید</small>
+                          <Link href={`/api/renewals/${renewal.id}/receipt`} target="_blank" rel="noopener">مشاهده فیش تمدید</Link>
+                          <small>مبلغ واریز: {renewal.payable_price.toLocaleString("fa-IR")} تومان{renewal.discount_percent > 0 ? ` · تخفیف ${renewal.discount_percent.toLocaleString("fa-IR")}٪` : ""}</small>
+                        </>;
+                      })() : (
+                      row.receipt_path ? (
                         <Link
                           href={`/api/registrations/${row.student_id}/receipt`}
                           target="_blank"
@@ -184,7 +203,7 @@ export async function RegistrationDirectory({
                             ? "حساب فعلی ـ نیاز به ثبت‌نام مجدد ندارد"
                             : "فیش ارسال نشده"}
                         </small>
-                      )}
+                      ))}
                     </div></td>
                     <td className="registration-actions-cell" data-label="مشاور و فعال‌سازی"><div className="registration-cell-content">
                       <small>
@@ -289,7 +308,17 @@ export async function RegistrationDirectory({
                             disabled={!counselors.some(c => c.id !== row.counselor_id)} />
                         </RequiredFieldsForm>
                       )}
-                      {reviewOnly && isActive && reviewPlanCount && (
+                      {reviewOnly && isActive && renewals.get(row.student_id) && (
+                        <RequiredFieldsForm action={approveRenewalAndContinue} className="registration-admin-control">
+                          {directoryContext}
+                          <input name="request_id" type="hidden" value={renewals.get(row.student_id)!.id} />
+                          <input name="student_id" type="hidden" value={row.student_id} />
+                          <input name="expected_plan_count" type="hidden" value={reviewPlanCount ?? ""} />
+                          <RegistrationManagementButton label="تأیید فیش تمدید و ادامهٔ خدمات"
+                            message="فیش تمدید بررسی شد و درست است؟ با تأیید، پیام تمدید از پنل دانش‌آموز برداشته می‌شود و خدمات ادامه پیدا می‌کند." />
+                        </RequiredFieldsForm>
+                      )}
+                      {reviewOnly && isActive && reviewPlanCount && !renewals.get(row.student_id) && (
                         <RequiredFieldsForm action={continueStudentPlanServiceReview} className="registration-admin-control">
                           {directoryContext}
                           <input name="student_id" type="hidden" value={row.student_id} />

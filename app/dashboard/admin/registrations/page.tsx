@@ -71,8 +71,8 @@ export default async function Registrations({
       )}
 
       {params.renewal_error && <p className="portal-alert error" role="alert">ثبت بررسی تمدید انجام نشد؛ صفحه را تازه کن.</p>}
-      {params.renewal_reviewed && <p className="portal-alert success" role="status">بررسی فیش ثبت شد؛ وضعیت خدمات و دوره خودکار تغییر نکرده‌اند.</p>}
-      <StudentRenewalRequests />
+      {params.renewal_reviewed && <p className="portal-alert success" role="status">فیش تمدید تأیید شد؛ پیام تمدید از پنل دانش‌آموز برداشته شد و شمارش برنامه‌ها از نو شروع می‌شود.</p>}
+      {params.review === "continuation" && <StudentRenewalRequests outsideReviewOnly />}
       <RegistrationDirectory audience="admin" province={provinces.includes(params.province??"") ? params.province : undefined} reviewOnly={params.review === "continuation"} search={(params.q ?? "").trim().slice(0, 120)} pageParam={params.page} />
     </DashboardShell>
   );

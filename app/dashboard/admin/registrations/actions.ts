@@ -209,6 +209,29 @@ export async function continueStudentPlanServiceReview(fd: FormData) {
   directoryRedirect(fd, "review=continuation&plan_review_continued=1");
 }
 
+// Review-list shortcut: approve the renewal receipt and continue service in one press.
+export async function approveRenewalAndContinue(fd: FormData) {
+  const { supabase } = await requireProfile(["admin"]);
+  const requestId = fd.get("request_id");
+  const studentId = fd.get("student_id");
+  const planCount = Number(fd.get("expected_plan_count"));
+  if (typeof requestId !== "string" || !uuidPattern.test(requestId) ||
+      typeof studentId !== "string" || !uuidPattern.test(studentId)) {
+    directoryRedirect(fd, "renewal_error=1");
+  }
+  const { error } = await supabase.rpc("admin_review_student_renewal", { target_request_id: requestId });
+  if (error) directoryRedirect(fd, "renewal_error=1");
+  if (Number.isInteger(planCount) && planCount >= 4 && planCount % 4 === 0) {
+    const { error: continueError } = await supabase.rpc("admin_continue_student_plan_service_review", {
+      target_student_id: studentId,
+      expected_plan_count: planCount,
+    });
+    if (continueError) { revalidateRegistrationPaths(); directoryRedirect(fd, "renewal_reviewed=1&error=plan-review"); }
+  }
+  revalidateRegistrationPaths();
+  directoryRedirect(fd, "renewal_reviewed=1");
+}
+
 export async function changeStudentCounselor(fd: FormData) {
   const { supabase } = await requireProfile(["admin"]);
   const studentId = fd.get("student_id");
