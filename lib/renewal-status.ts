@@ -19,5 +19,6 @@ export const renewalBadge: Record<RenewalState, { label: string; tone: "green" |
   ok: { label: "", tone: "none" },
   due: { label: "نیاز به تمدید", tone: "red" },
   pending: { label: "فیش تمدید در انتظار بررسی", tone: "yellow" },
-  renewed: { label: "تمدید کرده", tone: "green" },
+  // After admin approval the counselor sees no badge; the student is back to normal.
+  renewed: { label: "", tone: "none" },
 };
