@@ -182,10 +182,9 @@ export async function RegistrationDirectory({
                       {reviewOnly ? (() => {
                         const renewal = renewals.get(row.student_id);
                         if (renewalsFailed) return <small role="alert">فیش‌های تمدید دریافت نشد؛ صفحه را تازه کن.</small>;
-                        if (!renewal) return <small>فیش تمدید هنوز ارسال نشده</small>;
+                        if (!renewal) return <small>فیش ارسال نشده</small>;
                         return <>
-                          <small className="registration-priority-label">فیش تمدید جدید</small>
-                          <Link href={`/api/renewals/${renewal.id}/receipt`} target="_blank" rel="noopener">مشاهده فیش تمدید</Link>
+                          <Link href={`/api/renewals/${renewal.id}/receipt`} target="_blank" rel="noopener">مشاهده فیش واریزی</Link>
                           <small>مبلغ واریز: {renewal.payable_price.toLocaleString("fa-IR")} تومان{renewal.discount_percent > 0 ? ` · تخفیف ${renewal.discount_percent.toLocaleString("fa-IR")}٪` : ""}</small>
                         </>;
                       })() : (
@@ -314,8 +313,8 @@ export async function RegistrationDirectory({
                           <input name="request_id" type="hidden" value={renewals.get(row.student_id)!.id} />
                           <input name="student_id" type="hidden" value={row.student_id} />
                           <input name="expected_plan_count" type="hidden" value={reviewPlanCount ?? ""} />
-                          <RegistrationManagementButton label="تأیید فیش تمدید و ادامهٔ خدمات"
-                            message="فیش تمدید بررسی شد و درست است؟ با تأیید، پیام تمدید از پنل دانش‌آموز برداشته می‌شود و خدمات ادامه پیدا می‌کند." />
+                          <RegistrationManagementButton label="ادامهٔ خدمات تأیید شد"
+                            message="فیش بررسی شد و ادامهٔ خدمات این دانش‌آموز تأیید شود؟ پیام تمدید از پنل دانش‌آموز برداشته می‌شود و دانش‌آموز به روال عادی برمی‌گردد." />
                         </RequiredFieldsForm>
                       )}
                       {reviewOnly && isActive && reviewPlanCount && !renewals.get(row.student_id) && (
