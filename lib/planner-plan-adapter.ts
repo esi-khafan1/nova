@@ -1,5 +1,6 @@
 import { plannerGridToItems, plannerItemsToGrid, type PlannerBlock, type PlannerRoutine, type PlannerTopic } from "./planner-grid";
 import type { CounselorWeeklyPlan } from "../components/dashboard/weekly-plan-builder";
+import { plannerEditFloor } from "./planner-edit-window";
 
 /** Complete editor block: the opaque extra is retained even if this client does
  * not know all of its fields. These values are JSON from authorized RPCs. */
@@ -55,7 +56,8 @@ export function plannerGridFromPlan(plan: CounselorWeeklyPlan, completed: Readon
         sourceGrade:item.source_grade??null,preparationTrack:item.preparation_track??"konkur",
         recommendedPublisher:item.recommended_publisher??null,examYear:item.exam_year??null,
         linkedExamId:item.linked_exam_id??null,completed:completed.has(item.id),
-        locked:offsetDay(plan.week_start,item.day_of_week)<today,
+        // Older than the edit window, or a past exam box (its link is kept).
+        locked:offsetDay(plan.week_start,item.day_of_week)<plannerEditFloor(today) || (Boolean(item.linked_exam_id) && offsetDay(plan.week_start,item.day_of_week)<today),
         extra:extra===null?null:structuredClone(extra),...(topics ? {topics} : {}),
       };
     });
@@ -80,9 +82,10 @@ export function plannerSnapshotFromEditor(input: {
       seenSources.add(block.sourceItemId);
     } else if (block.id || block.sourceDayOfWeek != null) throw new Error("Item identity has no source");
   }
-  const editable=all.filter(item=>offsetDay(input.weekStart,item.dayOfWeek)>=input.today);
+  const floor=plannerEditFloor(input.today);
+  const editable=all.filter(item=>offsetDay(input.weekStart,item.dayOfWeek)>=floor);
   const items=editable.map(item=>({
-    id:input.planStatus === "published" && offsetDay(input.weekStart,item.dayOfWeek)===input.today && item.sourceDayOfWeek===item.dayOfWeek ? item.id??null : null,
+    id:input.planStatus === "published" && offsetDay(input.weekStart,item.dayOfWeek)<=input.today && item.sourceDayOfWeek===item.dayOfWeek ? item.id??null : null,
     sourceItemId:item.sourceItemId??null, dayOfWeek:item.dayOfWeek, startTime:"", durationMinutes:item.durationMinutes,
     subject:item.subject,chapter:item.chapter,activityType:item.activityType,targetTestCount:item.targetTestCount,details:item.details,
     sourceGrade:item.sourceGrade??null,preparationTrack:item.preparationTrack??"konkur",recommendedPublisher:item.recommendedPublisher??null,examYear:item.examYear,

@@ -11,15 +11,15 @@ const assert=require('node:assert/strict'),esbuild=require('esbuild');
  const source=JSON.stringify({plan,extras});
  const grid=adapter.plannerGridFromPlan(plan,new Set(['today']),extras,'2027-01-02');
  assert.equal(JSON.stringify({plan,extras}),source,'loading does not mutate saved plan');
- assert.equal(grid[0][0].locked,true);assert.equal(grid[1][0].completed,true);assert.equal(grid[1][0].linkedExamId,'exam');
+ assert.equal(grid[0][0].locked,false,'yesterday is editable inside the 28-day window');assert.equal(grid[1][0].completed,true);assert.equal(grid[1][0].linkedExamId,'exam');
  assert.equal(grid[2][0].sourceItemId,'future');assert.equal(grid[2][0].sourceDayOfWeek,2);
  assert.deepEqual(grid[2][0].topics,[{title:'گفتار یک'}],'loading does not rewrite topic JSON');
  const routines=Array.from({length:7},(_,dayOfWeek)=>({dayOfWeek,subject:'',details:'',secondSubject:'',secondDetails:''}));
  const state={title:plan.title,notes:plan.notes,weekStart:plan.week_start,today:'2027-01-02',planStatus:'published',grid,routines,weekExtra:extras.week};
  const snap=adapter.plannerSnapshotFromEditor(state);
- assert.deepEqual(snap.items.map(i=>i.sourceItemId),['today','future']);assert.equal(snap.items[0].id,'today');assert.equal(snap.items[1].id,null);
+ assert.deepEqual(snap.items.map(i=>i.sourceItemId),['past','today','future']);assert.equal(snap.items[0].id,'past');assert.equal(snap.items[1].id,'today');assert.equal(snap.items[2].id,null);
  assert.equal(snap.editor.grid[0][0].id,'past','past remains visible in durable editor snapshot');
- assert.deepEqual(snap.extras.items,[{action:'آزمون'},{topics:[{title:'گفتار یک'}],unknown:{keep:true}}]);
+ assert.deepEqual(snap.extras.items,[null,{action:'آزمون'},{topics:[{title:'گفتار یک'}],unknown:{keep:true}}]);
  assert.equal(snap.extras.week.goal,'هدف');snap.editor.grid[2][0].extra.unknown.keep=false;assert.equal(grid[2][0].extra.unknown.keep,true);
  // Copying never aliases its source, retains useful metadata, and does not
  // transfer the old activity, review history, progress, or exam identity.
@@ -32,10 +32,15 @@ const assert=require('node:assert/strict'),esbuild=require('esbuild');
  // v9 creates a new item, while sourceItemId preserves the review identity.
  const moved=gridHelpers.movePlannerBlock(grid,{day:2,index:0},{day:1,index:1});
  const movedSnap=adapter.plannerSnapshotFromEditor({...state,grid:moved});
- assert.equal(movedSnap.items[1].id,null);assert.equal(movedSnap.items[1].sourceItemId,'future');
+ assert.equal(movedSnap.items[2].id,null);assert.equal(movedSnap.items[2].sourceItemId,'future');
  const changed=gridHelpers.clonePlannerGrid(grid);changed[2][0].topics=[{title:'گفتار دوم',pageStart:4,pageEnd:8}];
  const changedSnap=adapter.plannerSnapshotFromEditor({...state,grid:changed});
- assert.deepEqual(changedSnap.extras.items[1].topics,[{title:'گفتار دوم',pageStart:4,pageEnd:8}]);assert.equal(changedSnap.extras.items[1].unknown.keep,true);
+ assert.deepEqual(changedSnap.extras.items[2].topics,[{title:'گفتار دوم',pageStart:4,pageEnd:8}]);assert.equal(changedSnap.extras.items[2].unknown.keep,true);
+ // Older than 28 days: locked and never sent; a past exam box is locked inside the window.
+ const late=adapter.plannerGridFromPlan(plan,new Set(),extras,'2027-01-30');
+ assert.equal(late[0][0].locked,true);assert.equal(late[1][0].locked,true,'past exam box');assert.equal(late[2][0].locked,false);
+ const lateSnap=adapter.plannerSnapshotFromEditor({...state,today:'2027-01-30',grid:late});
+ assert.deepEqual(lateSnap.items.map(i=>i.sourceItemId),['today','future']);assert.equal(lateSnap.items[1].id,'future');
  assert.throws(()=>adapter.plannerGridFromPlan(plan,new Set(),extras,'2027-02-30'),/Invalid/);
  assert.throws(()=>adapter.plannerGridFromPlan(plan,new Set(),{week:{},items:{future:{topics:[{title:'x',pageStart:3,pageEnd:1}]}}},'2027-01-02'),/Invalid/);
  const duplicate=gridHelpers.clonePlannerGrid(grid);duplicate[3][0].sourceItemId='future';assert.throws(()=>adapter.plannerSnapshotFromEditor({...state,grid:duplicate}),/source identity/);

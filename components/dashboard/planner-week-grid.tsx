@@ -189,7 +189,7 @@ export function PlannerWeekGrid<T extends PlannerBlock>({weekStart, grid, locked
             </article>)}
             {Array.from({length:Math.max(0,2-day.length)},(_,index)=><div className={styles.empty} key={`placeholder-${index}`} aria-hidden="true"/>)}
           </div>
-          <button type="button" className={styles.add} disabled={lockedDays[dayIndex]} title={lockedDays[dayIndex] ? 'روز گذشته قابل تغییر نیست.' : undefined} onClick={()=>{setMobileDay(dayIndex);onAdd(dayIndex)}}>+ افزودن</button>
+          <button type="button" className={styles.add} disabled={lockedDays[dayIndex]} title={lockedDays[dayIndex] ? 'روزهای قدیمی‌تر از ۴ هفته قابل تغییر نیستند.' : undefined} onClick={()=>{setMobileDay(dayIndex);onAdd(dayIndex)}}>+ افزودن</button>
           {routines?.[dayIndex] && <div className={styles.routines}>
             <button type="button" className={styles.routineTitle} aria-label={lockedDays[dayIndex] ? "مشاهدهٔ روتین‌ها" : "ویرایش روتین‌ها"} onClick={()=>{setSelected(null);onEditRoutine?.(dayIndex)}}><span>روتین‌ها</span><span aria-hidden="true">✎</span></button>
             {(() => {

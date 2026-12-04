@@ -2,6 +2,7 @@ import { plannerGridFromPlan, plannerSnapshotFromEditor, type PlannerEditorBlock
 import { plannerGridToItems, type PlannerRoutine } from "./planner-grid";
 import type { CounselorWeeklyPlan } from "../components/dashboard/weekly-plan-builder";
 import type { PlannerDraftContext } from "./planner-draft-session";
+import { plannerEditFloor } from "./planner-edit-window";
 
 export type PlannerRestoreConflict = {
   kind: "published-changed" | "source-missing" | "protected-removed" | "protected-changed" | "day-elapsed";
@@ -92,7 +93,7 @@ export function restorePlannerDraft(input: {
   for (const day of grid) for (const item of day) {
     if (!item) continue;
     const original=item.sourceItemId?byId.get(item.sourceItemId):undefined;
-    const elapsed=dayDate(context.weekStart,item.dayOfWeek)<input.today;
+    const elapsed=dayDate(context.weekStart,item.dayOfWeek)<plannerEditFloor(input.today);
     if (item.sourceItemId && (!original || original.sourceDayOfWeek!==item.sourceDayOfWeek)) conflicts.push({kind:"source-missing",sourceItemId:item.sourceItemId,key:item.key,dayOfWeek:item.dayOfWeek});
     if (original && ((original.completed && !sameContent(item,original)) || (original.linkedExamId && !sameExamIdentity(item,original)))) conflicts.push({kind:"protected-changed",sourceItemId:item.sourceItemId??undefined,key:item.key,dayOfWeek:item.dayOfWeek});
     if ((elapsed || original?.locked) && (!original || !sameContent(item,original))) conflicts.push({kind:"day-elapsed",sourceItemId:item.sourceItemId??undefined,key:item.key,dayOfWeek:item.dayOfWeek});

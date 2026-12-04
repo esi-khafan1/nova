@@ -158,7 +158,7 @@ export function PersianDatePicker({
                 selectionMode === "week"
                   ? !isSaturday || startOfDay(date) < currentWeekStart
                   : selectionMode === "range"
-                    ? startOfDay(date) < today && !(weekStatus && addDays(date, 6) >= today)
+                    ? startOfDay(date) < minimumDate && !(weekStatus && addDays(date, 6) >= minimumDate)
                     : startOfDay(date) < minimumDate;
               return (
                 <button

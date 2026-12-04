@@ -66,7 +66,7 @@ export function makeWeekTemplate(items:readonly PlanItem[],routines:readonly Pla
 export function applyWeekTemplate(input:{items:readonly PlanItem[];routines:readonly PlanRoutine[];template:WeekTemplate;mode:TemplateMode;selected:boolean[];lockedDays:boolean[];newKey:()=>string}) {
  if(input.selected.length!==7||input.lockedDays.length!==7||!['empty','replace','complete'].includes(input.mode))throw new Error('Invalid template selection');
  const template=parseWeekTemplate(input.template), grid=plannerItemsToGrid(input.items);
- if(input.selected.some((selected,i)=>selected&&input.lockedDays[i]))throw new Error('روز گذشته قابل تغییر نیست.');
+ if(input.selected.some((selected,i)=>selected&&input.lockedDays[i]))throw new Error('روزهای قدیمی‌تر از ۴ هفته قابل تغییر نیستند.');
  if(input.mode!=='empty'&&grid.some((day,i)=>input.selected[i]&&day.some(x=>x&&(x.completed||x.linkedExamId||x.locked))))throw new Error('روز انتخاب‌شده فعالیت انجام‌شده یا آزمون متصل دارد و جایگزین نمی‌شود.');
  const seen=new Set(input.items.map(x=>x.key));
  for(let day=0;day<7;day++){

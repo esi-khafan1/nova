@@ -54,7 +54,7 @@ export function PlannerWeekTemplates({weekStart,items,routines,lockedDays,onAppl
   <p className={styles.intro}>هفتهٔ فعلی را به‌عنوان قالب شخصی ذخیره کن. تیک‌ها، شناسه‌ها و اتصال آزمون در قالب کپی نمی‌شوند.</p>
   <div className={styles.form}><label>نام قالب<input className={styles.input} value={name} maxLength={120} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(!busy)save()}}}/></label><button className={styles.button} type="button" disabled={busy} onClick={save}>ذخیرهٔ هفته به‌عنوان قالب</button><button className={styles.button} type="button" disabled={busy} onClick={()=>void load()}>تازه‌سازی فهرست</button></div>
   <label className={styles.mode}>روش اعمال<select value={mode} onChange={e=>setMode(e.target.value as TemplateMode)}><option value="empty">فقط جای خالی</option><option value="replace">جایگزینی فعالیت‌ها</option><option value="complete">جایگزینی همراه روتین</option></select></label>
-  <p className={styles.intro}>روزهای مقصد را انتخاب کن. فعالیت انجام‌شده، آزمون متصل و روز گذشته جایگزین نمی‌شوند.</p>
+  <p className={styles.intro}>روزهای مقصد را انتخاب کن. فعالیت انجام‌شده، آزمون متصل و روزهای قدیمی‌تر از ۴ هفته جایگزین نمی‌شوند.</p>
   <div className={styles.days}>{lockedDays.map((locked,i)=><label key={i}><input type="checkbox" disabled={locked} checked={selected[i]&&!locked} onChange={e=>setSelected(current=>current.map((x,n)=>n===i?e.target.checked:x))}/>{formatPersianWeekday(addDays(parseIsoDate(weekStart),i))}</label>)}</div>
   {error&&<p className={styles.notice} role="alert">{error}</p>}{message&&<p className={styles.success} role="status">{message}</p>}
   {presets===null&&!error&&<p className={styles.intro}>در حال دریافت قالب‌ها...</p>}

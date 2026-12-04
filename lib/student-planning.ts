@@ -27,6 +27,7 @@ export function summarizeRoutineMinutes(plan:StudyPlan|undefined, days:readonly 
 export type StudyCompletion = { item_id:string; completed_at:string; checked_at?:string|null; completed_test_count:number|null; completed_minutes?:number|null; test_duration_recorded?:boolean };
 export function tehranToday() { const parts=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const value=(type:string)=>parts.find(p=>p.type===type)?.value??"";return `${value("year")}-${value("month")}-${value("day")}`; }
 export const dayIso = (start:string, offset:number) => toIsoDate(addDays(parseIsoDate(start),offset));
+export { PLANNER_PAST_EDIT_DAYS, plannerEditFloor } from "./planner-edit-window";
 export const containsDay = (plan:StudyPlan,date:string) => plan.week_start<=date && dayIso(plan.week_start,6)>=date;
 export function activityRatio(item:StudyItem, completion?:StudyCompletion) {
  if (!completion) return 0;

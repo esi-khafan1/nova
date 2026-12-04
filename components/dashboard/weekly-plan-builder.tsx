@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
-import { dayIso, tehranToday, overlapsWindow } from "@/lib/student-planning";
+import { dayIso, tehranToday, overlapsWindow, plannerEditFloor } from "@/lib/student-planning";
 import { plannerOverlapMessage } from "@/lib/planner-overlap-message";
 import { formatPersianFullDate, formatPersianWeekRange, formatPersianWeekday, parseIsoDate } from "@/lib/persian-date";
 import { saveCurrentWeeklyPlan, saveWeeklyPlan } from "@/app/dashboard/actions";
@@ -159,8 +159,10 @@ const planRoutines = (plan?: CounselorWeeklyPlan | null): PlanRoutine[] => {
 const faNumber = (value: number) => value.toLocaleString("fa-IR");
 
 function dayDate(weekStart:string,dayIndex:number){return parseIsoDate(dayIso(weekStart,dayIndex));}
-function isPastDay(start:string,offset:number){return dayIso(start,offset)<tehranToday();}
-function firstAvailableDay(start:string){return Math.max(0,weekDays.findIndex((_,i)=>!isPastDay(start,i)));}
+// Days older than the counselor's edit window (PLANNER_PAST_EDIT_DAYS) are locked.
+function isPastDay(start:string,offset:number){return dayIso(start,offset)<plannerEditFloor(tehranToday());}
+function isBeforeToday(start:string,offset:number){return dayIso(start,offset)<tehranToday();}
+function firstAvailableDay(start:string){const today=weekDays.findIndex((_,i)=>dayIso(start,i)===tehranToday());return today>=0?today:Math.max(0,weekDays.findIndex((_,i)=>!isPastDay(start,i)));}
 function planItems(plan: CounselorWeeklyPlan, completedItemIds: ReadonlySet<string>): PlanItem[] {
   return [...plan.weekly_plan_items]
     .sort(
@@ -187,6 +189,8 @@ function planItems(plan: CounselorWeeklyPlan, completedItemIds: ReadonlySet<stri
       otherSimulationProvider:item.activity_type === externalSimulationActivity && Boolean(simulationProvider(item.subject) && !(simulationProviders as readonly string[]).includes(simulationProvider(item.subject)!)),
       linkedExamId:item.linked_exam_id??null,
       completed:completedItemIds.has(item.id),
+      // A past exam box keeps its exam link and cannot be changed or removed.
+      locked:Boolean(item.linked_exam_id) && isBeforeToday(plan.week_start,item.day_of_week),
     }));
 }
 
@@ -410,7 +414,7 @@ export function WeeklyPlanBuilder({
 
   const isLockedDay = (dayIndex: number) => isPastDay(weekStart, dayIndex);
 
-  const periodEnded = dayIso(weekStart, 6) < tehranToday();
+  const periodEnded = dayIso(weekStart, 6) < plannerEditFloor(tehranToday());
   const hasOverlap = overlapsWindow(weekStart, overlapPlans, student?.student_id ?? "", planId, items.map(item => item.dayOfWeek));
   const editableItems = items.filter((item) => !isLockedDay(item.dayOfWeek));
   const weekGrid = useMemo(()=>plannerItemsToGrid(items),[items]);
@@ -497,6 +501,7 @@ export function WeeklyPlanBuilder({
               value={weekStart}
               plannedWeeks={plannedWeeks}
               selectionMode="range"
+              minDate={plannerEditFloor(tehranToday())}
               onChange={(nextWeek) => {
                 const change=()=>{setWeekStart(nextWeek);loadPlan(student.student_id,nextWeek);};
                 if(!privateDrafts){change();return;}
@@ -545,7 +550,7 @@ export function WeeklyPlanBuilder({
             </strong>
             <span>
               {planStatus === "published"
-                ? "حالت تغییر برنامه فعال است؛ روزهای گذشته ثابت می‌مانند. فعالیت‌های انجام‌شده قابل تغییر یا حذف نیستند؛ حذف باکس متصل به آزمون نیاز به تأیید دارد."
+                ? "حالت تغییر برنامه فعال است؛ روزهای قدیمی‌تر از ۴ هفته ثابت می‌مانند. فعالیت‌های انجام‌شده قابل تغییر یا حذف نیستند؛ حذف باکس متصل به آزمون نیاز به تأیید دارد."
                 : "اطلاعات پیش‌نویس بارگذاری شد و می‌توانی ادامه‌اش بدهی."}
             </span>
           </div>
@@ -569,7 +574,7 @@ export function WeeklyPlanBuilder({
       </div>}
 
         <fieldset className="planner-working-fields" disabled={privateDrafts && workingCopy.phase !== 'ready'}>
-      {hasOverlap && <div className="portal-alert error" role="alert">{plannerOverlapMessage(weekStart, overlapPlans, student?.student_id ?? "", planId, items.map(item => item.dayOfWeek), tehranToday())}</div>}
+      {hasOverlap && <div className="portal-alert error" role="alert">{plannerOverlapMessage(weekStart, overlapPlans, student?.student_id ?? "", planId, items.map(item => item.dayOfWeek), plannerEditFloor(tehranToday()))}</div>}
       {privateDrafts && workingCopy.phase !== 'ready' && <div className="portal-alert error" role="status">
         {workingCopy.phase === 'error' ? <>{workingCopy.warning} برای تلاش دوباره به بخش «پیش‌نویس خصوصی» در بالای صفحه برو.</> : 'ویرایش گرید تا پایان دریافت یا ذخیرهٔ پیش‌نویس موقتاً غیرفعال است.'}
       </div>}
@@ -621,7 +626,7 @@ export function WeeklyPlanBuilder({
               {dayIsLocked ? (
                 <div className="plan-locked-day">
                   <p className="plan-day-empty">
-                    این روز گذشته و دیگر قابل تغییر نیست.
+                    این روز بیش از ۴ هفته پیش بوده و دیگر قابل تغییر نیست.
                   </p>
                   {dayItems.map((item) => (
                     <article className="plan-item-readonly" key={item.key} data-plan-item-key={item.key} hidden={editor?.kind !== "item" || editor.key !== item.key} tabIndex={-1}>
@@ -653,7 +658,7 @@ export function WeeklyPlanBuilder({
                 <p className="plan-day-empty" hidden={editor?.kind === "routine"}>برای این روز فعالیتی ثبت نشده.</p>
               ) : (
                 <div className="plan-item-list">
-                  {dayItems.map((item, index) => item.completed ? (
+                  {dayItems.map((item, index) => item.completed || item.locked ? (
                     <article className="plan-item-readonly" key={item.key} data-plan-item-key={item.key} hidden={editor?.kind !== "item" || editor.key !== item.key} tabIndex={-1}>
                       <strong>{item.activityType === externalSimulationActivity ? externalSimulationTitle : item.subject}</strong>
                       <span>{item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : `${item.chapter || "بدون مبحث"} · `}{faNumber(item.durationMinutes)} دقیقه
@@ -661,7 +666,7 @@ export function WeeklyPlanBuilder({
                       </span>
                       {item.recommendedPublisher && <small>منبع پیشنهادی کنکور: {item.recommendedPublisher}</small>}
                       {item.details && <small>{item.details}</small>}
-                      <p className="plan-exam-box-status" role="status">این باکس انجام شده و قابل تغییر یا حذف نیست.</p>
+                      <p className="plan-exam-box-status" role="status">{item.completed ? "این باکس انجام شده و قابل تغییر یا حذف نیست." : "این باکس آزمونِ روز گذشته است و قابل تغییر یا حذف نیست."}</p>
                     </article>
                   ) : (
                     <article className="plan-item-editor" key={item.key} data-plan-item-key={item.key} hidden={editor?.kind !== "item" || editor.key !== item.key} tabIndex={-1}>
@@ -1012,7 +1017,7 @@ export function WeeklyPlanBuilder({
           name="items"
           value={JSON.stringify(
             editableItems.map((item) => ({
-              id: planStatus === "published" && dayIso(weekStart, item.dayOfWeek) === tehranToday() && item.sourceDayOfWeek === item.dayOfWeek ? item.id ?? null : null,
+              id: planStatus === "published" && dayIso(weekStart, item.dayOfWeek) <= tehranToday() && item.sourceDayOfWeek === item.dayOfWeek ? item.id ?? null : null,
               dayOfWeek: item.dayOfWeek,
               durationMinutes: item.durationMinutes,
               subject: item.subject,

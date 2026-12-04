@@ -16,7 +16,7 @@ const assert=require('node:assert/strict'),esbuild=require('esbuild');
  const input={context,snapshot,today:'2027-01-02',freshPlan:plan,freshPlanUpdatedAt:'2027-01-01T12:30:00.123456+03:30',basePlanUpdatedAt:base,completed:new Set(),publishedExtras:extras};
  const original=JSON.stringify({snapshot,plan,extras});
  let result=restorePlannerDraft(input);assert.equal(result.canPublish,true);assert.deepEqual(result.conflicts,[]);assert.equal(result.title,'ویرایش');assert.equal(result.routines[0].durationMinutes,15);assert.equal(result.routines[0].secondDurationMinutes,30);
- assert.equal(result.grid[0][0].locked,true);assert.equal(result.grid[1][0].locked,false);assert.equal(JSON.stringify({snapshot,plan,extras}),original,'restoration does not mutate inputs');
+ assert.equal(result.grid[0][0].locked,false,'yesterday is inside the 28-day counselor edit window');assert.equal(result.grid[1][0].locked,false);assert.equal(JSON.stringify({snapshot,plan,extras}),original,'restoration does not mutate inputs');
  result.grid[2][0].subject='changed';assert.equal(snapshot.editor.grid[2][0].subject,'زیست');
  // New completion locks the block and stale stored flags are never trusted.
  result=restorePlannerDraft({...input,completed:new Set(['today'])});assert.equal(result.canPublish,true);assert.equal(result.grid[1][0].completed,true);
@@ -31,11 +31,12 @@ const assert=require('node:assert/strict'),esbuild=require('esbuild');
  const removed=structuredClone(snapshot);removed.editor.grid[2]=[];
  result=restorePlannerDraft({...input,snapshot:removed,freshPlan:examPlan});assert.ok(result.conflicts.some(c=>c.kind==='protected-removed'&&c.sourceItemId==='future'));
  // Advancing the calendar must not silently drop an edit made before midnight.
- result=restorePlannerDraft({...input,snapshot:edited,today:'2027-01-03'});assert.equal(result.grid[1][0].locked,true);assert.ok(result.conflicts.some(c=>c.kind==='day-elapsed'&&c.sourceItemId==='today'));
+ result=restorePlannerDraft({...input,snapshot:edited,today:'2027-01-31'});assert.equal(result.grid[1][0].locked,true);assert.ok(result.conflicts.some(c=>c.kind==='day-elapsed'&&c.sourceItemId==='today'));
  const newPast=structuredClone(snapshot);newPast.editor.grid[0].push({...newPast.editor.grid[2][0],key:'new',id:null,sourceItemId:null,sourceDayOfWeek:null,dayOfWeek:0});
- result=restorePlannerDraft({...input,snapshot:newPast});assert.ok(result.conflicts.some(c=>c.kind==='day-elapsed'&&c.key==='new'));
+ result=restorePlannerDraft({...input,snapshot:newPast});assert.ok(!result.conflicts.some(c=>c.kind==='day-elapsed'),'a new activity inside the edit window is allowed');
+ result=restorePlannerDraft({...input,snapshot:newPast,today:'2027-01-30'});assert.ok(result.conflicts.some(c=>c.kind==='day-elapsed'&&c.key==='new'));
  const movedPast=structuredClone(snapshot);const old=movedPast.editor.grid[0].pop();old.dayOfWeek=3;movedPast.editor.grid[3].push(old);
- result=restorePlannerDraft({...input,snapshot:movedPast});assert.ok(result.conflicts.some(c=>c.kind==='day-elapsed'&&c.key==='past'));assert.equal(result.grid[3][0].locked,true);
+ result=restorePlannerDraft({...input,snapshot:movedPast,today:'2027-01-30'});assert.ok(result.conflicts.some(c=>c.kind==='day-elapsed'&&c.key==='past'));assert.equal(result.grid[3][0].locked,true);
  result=restorePlannerDraft({...input,freshPlanUpdatedAt:'2027-01-01T09:00:00.123457Z'});assert.ok(result.conflicts.some(c=>c.kind==='published-changed'),'even a one-microsecond change conflicts');
  const missing=structuredClone(snapshot);missing.editor.grid[2][0].id='gone';missing.editor.grid[2][0].sourceItemId='gone';
  result=restorePlannerDraft({...input,snapshot:missing});assert.ok(result.conflicts.some(c=>c.kind==='source-missing'));assert.equal(result.grid[2][0].locked,true);
