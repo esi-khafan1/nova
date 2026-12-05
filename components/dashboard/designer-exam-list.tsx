@@ -33,7 +33,7 @@ export function DesignerExamList({ exams, onPick, pickingId }: { exams: Designer
   const visible = matches.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
   return <>
     <div className="designer-exam-filters">
-      <label className="designer-exam-search">جست‌وجو در آزمون‌ها<input type="search" value={query} maxLength={100} onChange={event => { setQuery(event.target.value); setPage(0); }} placeholder="نام آزمون یا درس، مثلاً زیست‌شناسی" /></label>
+      <label className="designer-exam-search">جست‌وجو در آزمون‌ها<input type="search" value={query} maxLength={100} onChange={event => { setQuery(event.target.value); setPage(0); }} placeholder="درس، فصل یا توضیحات، مثلاً زیست‌شناسی" /></label>
       <SearchCombobox label="درس" value={subject} options={subjectOptions} emptyLabel="همهٔ درس‌ها" onChange={value => { setSubject(value); setChapter(""); setPage(0); }} />
       <SearchCombobox label="فصل" value={chapter} options={chapterOptions} emptyLabel="همهٔ فصل‌ها" onChange={value => { setChapter(value); setPage(0); }} />
     </div>
@@ -41,9 +41,8 @@ export function DesignerExamList({ exams, onPick, pickingId }: { exams: Designer
     {visible.length ? <div className="exam-list">{visible.map(e => {
       const pairs = [...new Set(e.tags.filter(t => t.subject).map(t => [t.subject, t.chapter].filter(Boolean).join(" · ")))];
       return <article key={e.id}><div>
-        <h3>{e.title}</h3>
+        <h3>{pairs.length > 0 ? pairs.join("، ") : e.subjects.length > 0 ? e.subjects.join("، ") : e.title}</h3>
         <p>{e.statusLabel}{e.status === "archived" ? "" : ` · ${e.schedule}`} · {e.duration.toLocaleString("fa-IR")} دقیقه</p>
-        {pairs.length > 0 ? <p>{pairs.join("، ")}</p> : e.subjects.length > 0 && <p>{e.subjects.join("، ")}</p>}
         {e.description && <p>توضیحات: {e.description}</p>}
       </div><div className="exam-actions">
         <Link className="button secondary" href={`/dashboard/exam_designer/${e.id}`}>{e.status === "archived" ? "ویرایش آزمون" : "مدیریت آزمون و دانش‌آموزها"}</Link>
