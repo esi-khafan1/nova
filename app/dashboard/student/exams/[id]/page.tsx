@@ -68,7 +68,7 @@ export default async function StudentExamPage({
   ):null;
 
   return (
-    <DashboardShell role="student" name={profile.full_name}>
+    <DashboardShell role="student" name={profile.full_name} hideRenewal>
       <section className="portal-heading">
         <div>
           <span>آزمون دفترچه‌ای کنکوری</span>

@@ -8,6 +8,7 @@ import "@/app/counselor-panel.css";
 import "@/app/exam-panel-refresh.css";
 import { signOut } from "@/app/dashboard/actions";
 import type { AppRole } from "@/lib/auth";
+import { StudentRenewalBanner } from "@/components/dashboard/student-renewal-banner";
 
 const labels: Record<AppRole, string> = {
   student: "دانش‌آموز",
@@ -85,12 +86,14 @@ export function DashboardShell({
   children,
   variant = "default",
   isSuperAdmin = false,
+  hideRenewal = false,
 }: {
   role: AppRole;
   name: string;
   children: React.ReactNode;
   variant?: "default" | "student-focus" | "counselor-planner";
   isSuperAdmin?: boolean;
+  hideRenewal?: boolean;
 }) {
   const links: {
     href: string;
@@ -157,7 +160,7 @@ export function DashboardShell({
   ];
   if(role === "support_agent") return <div className="student-portal"><LandingHeader isAuthenticated supportAgentPanel/><main className="student-portal-main">{children}</main><footer className="student-portal-footer"><Link href="/dashboard/support_agent">پنل پشتیبان سایت</Link><Link href="/">مشاهده سایت</Link><Link href="/dashboard/account">اتصال شماره</Link><form action={signOut}><button>خروج از حساب</button></form></footer></div>;
   if (role === "content_manager") return <div className="student-portal"><LandingHeader isAuthenticated contentManagerPanel /><main className="student-portal-main"><section className="portal-heading"><div><span>پنل مدیر محتوا</span><h1>{name || "مدیر محتوا"}</h1></div><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><Link className="button button-secondary" href="/dashboard/content_manager">میز بررسی محتوا</Link><Link className="button" href="/dashboard/content_manager/biology-notes">مدیریت جزوه‌ها</Link></div></section>{children}</main><footer className="student-portal-footer"><Link href="/dashboard/content_manager">پنل مدیر محتوا</Link><Link href="/">مشاهده سایت</Link><Link href="/dashboard/account">اتصال شماره</Link><form action={signOut}><button>خروج از حساب</button></form></footer></div>;
-  if (role === "student") return <div className="student-portal"><LandingHeader isAuthenticated studentPanel /><main className="student-portal-main">{children}</main><footer className="student-portal-footer"><Link href="/dashboard/student">پنل من</Link><Link href="/dashboard/student/account">حساب کاربری</Link><form action={signOut}><button>خروج از حساب</button></form></footer></div>;
+  if (role === "student") return <div className="student-portal"><LandingHeader isAuthenticated studentPanel /><main className="student-portal-main">{!hideRenewal && <StudentRenewalBanner/>}{children}</main><footer className="student-portal-footer"><Link href="/dashboard/student">پنل من</Link><Link href="/dashboard/student/account">حساب کاربری</Link><form action={signOut}><button>خروج از حساب</button></form></footer></div>;
   if(role === "counselor") {
     const counselorTools = <nav className="cp-tools" aria-label="ابزارهای مشاور"><Link href="/dashboard/counselor">نمای کلی</Link><Link href="/dashboard/counselor/students">دانش‌آموزان</Link>{links.filter(l=>l.href!=="/dashboard/counselor"&&l.href!=="/").map(l=><Link href={l.href} key={l.href}>{l.label}</Link>)}</nav>;
     return <div className={`student-portal counselor-portal${variant === "counselor-planner" ? " counselor-planner-portal" : ""}`}><LandingHeader isAuthenticated counselorPanel/><main className="student-portal-main"><div className="cp-identity"><span>{name || "مشاور نووا"}</span><span>پنل مشاور</span></div>{variant === "counselor-planner" ? <details className="planner-navigation"><summary>ابزارهای مشاور</summary>{counselorTools}</details> : counselorTools}{children}</main><footer className="student-portal-footer"><Link href="/dashboard/counselor">پنل مشاور</Link><Link href="/">مشاهده سایت</Link><Link href="/dashboard/account">اتصال شماره</Link><form action={signOut}><button>خروج از حساب</button></form></footer></div>;
