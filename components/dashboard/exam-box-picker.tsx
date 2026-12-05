@@ -22,13 +22,18 @@ export function ExamBoxPicker({
   const pending = boxes.filter((box) => !box.linked_exam_id).length;
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("fa");
-    if (!needle) return boxes;
-    return boxes.filter((box) =>
+    // Boxes still waiting for an exam come first, then this exam's own boxes.
+    const rank = (box: ExamBox) => !box.linked_exam_id ? 0 : examId && box.linked_exam_id === examId ? 1 : 2;
+    const ordered = boxes.map((box, index) => ({ box, index }))
+      .sort((a, b) => rank(a.box) - rank(b.box) || a.index - b.index)
+      .map(({ box }) => box);
+    if (!needle) return ordered;
+    return ordered.filter((box) =>
       `${box.student_name} ${box.subject} ${box.chapter ?? ""} ${boxLabel(box)}`
         .toLocaleLowerCase("fa")
         .includes(needle),
     );
-  }, [boxes, query]);
+  }, [boxes, query, examId]);
 
   const locked = (box: ExamBox) =>
     Boolean(box.linked_exam_id && box.linked_exam_id !== examId && !box.linked_exam_owned);
