@@ -21,7 +21,7 @@ export function DesignerWorkspace({ builder, exams, examsError }: { builder: Com
   return <>
     <ExamBuilder {...builder} loaded={loaded} archiveHref="#exam-archive" />
     <section className="portal-card" id="exam-archive">
-      <h2>آزمون‌های من</h2>
+      <h2>بایگانی</h2>
       {pickError && <p className="portal-alert error" role="alert">{pickError}</p>}
       {examsError ? <p role="alert">دریافت آزمون‌ها انجام نشد.</p> : <DesignerExamList exams={exams} onPick={pick} pickingId={pickingId} />}
     </section>
