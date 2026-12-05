@@ -52,12 +52,43 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),esbuild=require
   await page.locator('.day').first().getByRole('button',{name:/گزینه‌های روز/}).click();await page.locator('.day').first().getByRole('button',{name:'کپی روز'}).click();if(width<=700)await page.getByRole('group',{name:'انتخاب روز'}).locator('button').nth(2).click();await page.locator('.day').nth(2).getByRole('button',{name:/گزینه‌های روز/}).click();await page.locator('.day').nth(2).getByRole('button',{name:'چسباندن روز'}).click();
   assert.equal(await page.evaluate(()=>window.current[2].length),2);assert.ok(await page.evaluate(()=>window.current[2].every(x=>!x.id&&!x.completed)));
   await page.getByRole('button',{name:'بازگرداندن تغییر'}).click();
+  // Copy another day and paste it into day zero using its header menu.
+  if(width<=700)await page.getByRole('group',{name:'انتخاب روز'}).locator('button').nth(1).click();
+  await page.locator('.day').nth(1).getByRole('button',{name:/گزینه‌های روز/}).click();
+  await page.locator('.day').nth(1).getByRole('button',{name:'کپی روز'}).click();
+  if(width<=700)await page.getByRole('group',{name:'انتخاب روز'}).locator('button').nth(0).click();
+  await page.locator('.day').nth(0).getByRole('button',{name:/گزینه‌های روز/}).click();
+  for(const option of await page.locator('.day').nth(0).locator('.dayMenu button').all()){
+   assert.ok(await option.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el}),`first day header menu clipped at ${width}px`);
+  }
+  await page.locator('.day').nth(0).getByRole('button',{name:'چسباندن روز'}).click();
+  assert.equal(await page.evaluate(()=>window.current[0].length),3,'paste a copied day into first day');
+  await page.getByRole('button',{name:'بازگرداندن تغییر'}).click();
   if(width>=1200){const source=page.locator('.day').nth(0).locator('.block').first(),target=page.locator('.day').nth(1).locator('.block').first();
   await source.dragTo(target);await page.waitForFunction(()=>window.current[1].some(b=>b&&b.key==='a'));assert.equal(await page.evaluate(()=>window.current[1][0].key),'a');
   await page.getByRole('button',{name:'بازگرداندن تغییر'}).click();}
   if(width<=700)await page.getByRole('group',{name:'انتخاب روز'}).locator('button').nth(0).click();if(process.env.TEST_SCREENSHOT)await page.screenshot({path:`${process.env.TEST_SCREENSHOT}-pre-${width}.png`});await page.locator('.day').nth(0).getByRole('button',{name:'گزینه‌های زیست'}).first().click();
-  assert.ok(await page.getByRole('button',{name:'انتقال به روز بعد'}).isVisible());
-  await page.getByRole('button',{name:'انتقال به روز بعد'}).click();assert.ok(await page.evaluate(()=>window.current[1].some(b=>b&&b.key==='a')));
+  // Test hit targets, not just isVisible(): overflow-clipped menu options can
+  // be reported visible but cannot receive a real pointer click.
+  async function assertMenuReachable(){
+   for(const option of await page.locator('.slot .menu button').all()){
+    const state=await option.evaluate(el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,text:el.textContent,hit:document.elementFromPoint(x,y)===el}});
+    assert.ok(state.hit,`first-day menu option ${state.text} is not clickable at ${width}px (${state.x},${state.y})`);
+   }
+  }
+  await assertMenuReachable();
+  await page.getByRole('button',{name:'کپی',exact:true}).click();
+  await page.locator('.day').nth(0).getByRole('button',{name:'گزینه‌های زیست'}).first().click();
+  await assertMenuReachable();await page.getByRole('button',{name:'چسباندن',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.current[0].length),3,'paste into first day');
+  assert.equal(await page.evaluate(()=>window.current[0][1].id),null);
+  await page.getByRole('button',{name:'بازگرداندن تغییر'}).click();
+  await page.locator('.day').nth(0).getByRole('button',{name:'گزینه‌های زیست'}).first().click();
+  await assertMenuReachable();await page.getByRole('button',{name:'تکرار در روز بعد'}).click();
+  assert.equal(await page.evaluate(()=>window.current[1].length),2,'copy to second day');
+  await page.getByRole('button',{name:'بازگرداندن تغییر'}).click();
+  await page.locator('.day').nth(0).getByRole('button',{name:'گزینه‌های زیست'}).first().click();
+  await assertMenuReachable();await page.getByRole('button',{name:'انتقال به روز بعد'}).click();assert.ok(await page.evaluate(()=>window.current[1].some(b=>b&&b.key==='a')));
   if(width<=700)await page.getByRole('group',{name:'انتخاب روز'}).locator('button').nth(6).click();assert.equal(await page.locator('.day').last().getByRole('button',{name:'+ افزودن'}).isDisabled(),true);
   if(process.env.TEST_SCREENSHOT)await page.screenshot({path:`${process.env.TEST_SCREENSHOT}-${width}.png`});
   await page.close();

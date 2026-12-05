@@ -37,3 +37,18 @@
 
 .reviewBlock{cursor:default;border-inline-start-color:#8c65b5;background:#f9f5fe}
 .reviewBlock small{padding-inline-end:0}.reviewBlock button{font:inherit;font-size:11px;border:1px solid #d8c6e9;background:#fff;color:#754693;border-radius:5px;min-height:32px;cursor:pointer}.reviewBlock button:disabled{opacity:.5}
+/* The columns already fit the container. A scrolling clip here hid the top
+   actions of first-row menus, and their original upward placement made copy
+   and paste unreachable. Let popovers paint over the rest of the grid. */
+.scroll{overflow:visible}
+.menu{top:100%;bottom:auto;z-index:6}
+.slot:has(.menu){z-index:6}
+.dayActions:has(.dayMenu){z-index:7}
+@media(min-width:701px){
+  /* First RTL column is against the right edge: open toward the grid. */
+  .day:first-child .menu,.day:first-child .dayMenu{inset-inline-end:auto;inset-inline-start:0}
+}
+@media(max-width:700px){
+  /* The right-hand mobile card must also open toward the grid interior. */
+  .slot:nth-child(odd) .menu{inset-inline-end:auto;inset-inline-start:0}
+}
