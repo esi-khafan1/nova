@@ -1,6 +1,6 @@
-import { DesignerExamList } from "@/components/dashboard/designer-exam-list";
+import { DesignerWorkspace } from "@/components/dashboard/designer-workspace";
+import type { DesignerExamTag } from "@/components/dashboard/designer-exam-list";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
-import { ExamBuilder } from "@/components/dashboard/exam-builder";
 import type { ExamBox } from "@/lib/exam-boxes";
 import type { ExamBuilderInitial } from "@/components/dashboard/exam-builder";
 import type { ExamBooklet } from "@/lib/exams";
@@ -11,11 +11,14 @@ import { examSaveErrorMessage } from "@/lib/exam-save-errors";
 import { formatExamSchedule } from "@/lib/exams";
 export default async function ExamDesignerPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
  const {supabase,profile}=await requireProfile(["exam_designer"]);const params=await searchParams;
- const [{data:exams,error},{data:boxesData,error:boxesError},{data:notesData,error:notesError}]=await Promise.all([
-  supabase.from("exams").select("id,title,status,starts_at,duration_minutes,exam_booklets(title,sort_order,subject_ranges)").eq("counselor_id",profile.id).order("created_at",{ascending:false}),
+ const [{data:exams,error},{data:boxesData,error:boxesError},{data:notesData,error:notesError},{data:tagsData}]=await Promise.all([
+  supabase.from("exams").select("id,title,description,status,starts_at,duration_minutes,exam_booklets(title,sort_order,subject_ranges)").eq("counselor_id",profile.id).order("created_at",{ascending:false}),
   supabase.rpc("designer_exam_boxes"),
   supabase.rpc("designer_exam_box_notes"),
+  supabase.rpc("designer_exam_archive_tags"),
  ]);
+ const tagsByExam=new Map<string,DesignerExamTag[]>();
+ for(const row of (Array.isArray(tagsData)?tagsData:[]) as ({exam_id:string}&DesignerExamTag)[]){const list=tagsByExam.get(row.exam_id)??[];list.push({subject:row.subject,chapter:row.chapter});tagsByExam.set(row.exam_id,list);}
  const notes=new Map(((notesData??[]) as {item_id:string;note:string}[]).map(row=>[row.item_id,row.note]));
  const boxes=((Array.isArray(boxesData)?boxesData:[]) as ExamBox[]).map(box=>({...box,note:notes.get(box.item_id)??null}));
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,8 +38,8 @@ export default async function ExamDesignerPage({searchParams}:{searchParams:Prom
   }
  }
  return <DashboardShell role="exam_designer" name={profile.full_name}><section className="portal-heading"><div><span>پنل طراح آزمون</span><h1>طراحی و مدیریت آزمون</h1><p>دفترچه‌ها را آماده کن، کلید را وارد کن و دانش‌آموزان دارای مشاور را با جست‌وجوی نام به آزمون اضافه کن.</p></div></section>
- {params.saved&&<div className="portal-alert success">{params.saved==="published"?"آزمون منتشر شد و برای دانش‌آموزهای انتخاب‌شده قابل مشاهده است.":"پیش‌نویس ذخیره شد."}</div>}{params.error&&<div className="portal-alert error">{examSaveErrorMessage(params.error)}</div>}
+ {params.saved&&<div className="portal-alert success">{params.saved==="published"?"آزمون منتشر شد و برای دانش‌آموزهای انتخاب‌شده قابل مشاهده است.":params.saved==="archived"?"آزمون در بایگانی ذخیره شد؛ برای هیچ دانش‌آموزی منتشر نشده است.":"پیش‌نویس ذخیره شد."}</div>}{params.error&&<div className="portal-alert error">{examSaveErrorMessage(params.error)}</div>}
  {(boxesError||notesError)&&<div className="portal-alert error" role="alert">باکس‌های آزمون مشاورها کامل دریافت نشد؛ صفحه را دوباره باز کن.</div>}
  {copyError&&<div className="portal-alert error" role="alert">اطلاعات آزمون قبلی دریافت نشد؛ دوباره تلاش کن.</div>}
- <ExamBuilder key={copyId??"new"} boxes={boxes} initialBoxId={copyId?undefined:params.box} initial={copyInitial} copiedFrom={copyTitle} takenStudentIds={takenIds}/><section className="portal-card"><h2>آزمون‌های من</h2>{error?<p role="alert">دریافت آزمون‌ها انجام نشد.</p>:<DesignerExamList exams={(exams??[]).map(e=>({id:e.id,title:e.title,statusLabel:e.status==="published"?"منتشرشده":e.status==="draft"?"پیش‌نویس":"بایگانی",schedule:formatExamSchedule(e.starts_at),duration:e.duration_minutes,subjects:[...new Set(((e.exam_booklets??[]) as {title:string;sort_order:number;subject_ranges:{title?:string}[]|null}[]).sort((a,b)=>a.sort_order-b.sort_order).flatMap(b=>[b.title,...(Array.isArray(b.subject_ranges)?b.subject_ranges.map(r=>r.title??""):[])]).filter(Boolean))]}))}/>}</section></DashboardShell>;
+ <DesignerWorkspace key={copyId??"new"} builder={{boxes,initialBoxId:copyId?undefined:params.box,initial:copyInitial,copiedFrom:copyTitle,takenStudentIds:takenIds}} examsError={Boolean(error)} exams={(exams??[]).map(e=>({id:e.id,title:e.title,status:e.status,description:e.description,tags:tagsByExam.get(e.id)??[],statusLabel:e.status==="published"?"منتشرشده":e.status==="draft"?"پیش‌نویس":"بایگانی",schedule:formatExamSchedule(e.starts_at),duration:e.duration_minutes,subjects:[...new Set(((e.exam_booklets??[]) as {title:string;sort_order:number;subject_ranges:{title?:string}[]|null}[]).sort((a,b)=>a.sort_order-b.sort_order).flatMap(b=>[b.title,...(Array.isArray(b.subject_ranges)?b.subject_ranges.map(r=>r.title??""):[])]).filter(Boolean))]}))}/></DashboardShell>;
 }

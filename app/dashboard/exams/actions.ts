@@ -40,6 +40,35 @@ export async function saveExam(formData: FormData) {
   const scheduledTime = clean(formData.get("scheduled_time"), 5);
   const rawBooklets = clean(formData.get("booklets"), 500_000);
   const examField = clean(formData.get("exam_field"), 40);
+  if (status === "archived") {
+    let archiveBooklets: RawBooklet[] = [];
+    try {
+      archiveBooklets = JSON.parse(rawBooklets || "[]");
+      if (!Array.isArray(archiveBooklets) || archiveBooklets.length === 0 || archiveBooklets.some(item => !item || typeof item !== "object" || Array.isArray(item))) throw new Error("invalid");
+    } catch { redirect("/dashboard/exam_designer?error=booklets"); }
+    const subject = clean(formData.get("archive_subject"), 120);
+    const chapter = clean(formData.get("archive_chapter"), 160);
+    if ((examId && !uuidPattern.test(examId)) || title.length < 3 || description.length > 3000 ||
+      !["", "mathematics", "experimental_sciences", "humanities", "arts", "foreign_languages"].includes(examField))
+      redirect("/dashboard/exam_designer?error=metadata");
+    if (!subject) redirect("/dashboard/exam_designer?error=archive_subject");
+    if (examField && !matchesKonkurTemplate(examField as StudyField, archiveBooklets)) redirect("/dashboard/exam_designer?error=template");
+    if (archiveBooklets.some(item => !item.pdfUrl || !String(item.pdfUrl).startsWith("https://"))) redirect("/dashboard/exam_designer?error=booklet_pdf");
+    if (!hasCompleteExamKeys(archiveBooklets)) redirect("/dashboard/exam_designer?error=incomplete_key");
+    const { data, error } = await supabase.rpc("save_designer_archive", {
+      target_exam_id: examId || null, target_title: title, target_description: description || null,
+      target_booklets: archiveBooklets, target_exam_field: examField || null,
+      target_subject: subject, target_chapter: chapter || null,
+    });
+    if (error) {
+      const category = error.message.toLowerCase().includes("archive subject") ? "archive_subject" : examSaveErrorCode(error);
+      console.error("[nova:archive_exam]", { code: error.code, category });
+      redirect(`/dashboard/exam_designer?error=${category}`);
+    }
+    if (!data) redirect("/dashboard/exam_designer?error=save_failed");
+    revalidatePath("/dashboard/exam_designer");
+    redirect("/dashboard/exam_designer?saved=archived#exam-archive");
+  }
   // Every designer exam is floating: a start window on one day.
   const window = parseExamStartWindow(scheduledDate,scheduledTime,clean(formData.get("start_window_end_time"),5));
   const startsAt = new Date(`${scheduledDate}T${scheduledTime}:00+03:30`);
@@ -203,4 +232,28 @@ export async function saveExamExplanation(formData: FormData) {
   revalidatePath(`/dashboard/exam_designer/${examId}`);
   revalidatePath(`/dashboard/student/exams/${examId}/review`);
   redirect(`/dashboard/exam_designer/${examId}?saved=explanation`);
+}
+
+/** Content of one of the designer's own exams, to load into an open builder as a fresh copy. */
+export async function loadArchivedExam(examId: string) {
+  const { supabase } = await requireProfile(["exam_designer"]);
+  if (!uuidPattern.test(String(examId))) return { error: "آزمون معتبر نیست." };
+  const [{ data: source }, { data: payload, error }, { data: attempts }] = await Promise.all([
+    supabase.from("exams").select("id,title,description,exam_field").eq("id", examId).maybeSingle(),
+    supabase.rpc("designer_exam_details", { target_exam_id: examId }),
+    supabase.rpc("designer_exam_attempts", { target_exam_id: examId }).range(0, 4999),
+  ]);
+  if (!source || error || !payload) return { error: "اطلاعات آزمون دریافت نشد؛ دوباره تلاش کن." };
+  type Row = { id: string; title: string; pdf_url: string | null; explanation_pdf_url: string | null; question_count: number; duration_minutes: number; key_answers: Record<string, number> | null };
+  const booklets = (Array.isArray(payload.booklets) ? payload.booklets as Row[] : []).map((b, i) => ({
+    id: `copy-${Date.now()}-${i}-${b.id}`, title: b.title, pdfUrl: b.pdf_url ?? "", explanationPdfUrl: b.explanation_pdf_url ?? "",
+    questionCount: b.question_count, durationMinutes: b.duration_minutes, keyAnswers: b.key_answers ?? {},
+  }));
+  return {
+    exam: {
+      title: source.title as string, description: (source.description ?? null) as string | null,
+      examField: (source.exam_field ?? "") as StudyField | "", booklets,
+      takenStudentIds: [...new Set(((attempts ?? []) as { student_id: string }[]).map(a => a.student_id))],
+    },
+  };
 }

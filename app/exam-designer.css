@@ -37,3 +37,19 @@
 .exam-student-taken{display:block;color:#a15c00;font-weight:600}
 
 .designer-exam-pages{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}.designer-exam-pages span{color:#526777}.exam-box-picker .exam-selected-students{margin-block:.25rem .75rem}
+
+/* Designer archive (same palette as the box picker) */
+.exam-archive-jump{margin-inline-start:auto}
+.exam-archive-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-block:.75rem 1rem}
+.exam-archive-error{margin:0 0 .75rem;color:#a12c2c;font-size:14px}
+.designer-exam-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:start;margin:8px 0 12px}
+.designer-exam-filters .designer-exam-search{margin:0}
+.search-combobox{position:relative;display:grid;gap:6px;font-weight:600}
+.search-combobox input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(20,38,59,.18);background:#fffdf8;color:#14263b;font:inherit;font-weight:400}
+.search-combobox input::placeholder{color:#14263b;opacity:.75}
+.search-combobox-list{position:absolute;inset-inline:0;top:100%;z-index:20;margin:4px 0 0;padding:4px;list-style:none;max-height:260px;overflow:auto;border:1px solid #d4dfdf;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(20,38,59,.12);font-weight:400}
+.search-combobox-list li{padding:.55rem .7rem;border-radius:8px;cursor:pointer;color:#14263b;font-size:14px}
+.search-combobox-list li.is-active,.search-combobox-list li:hover{background:#e5f2f3}
+.search-combobox-list li[aria-selected=true]{color:#176b87;font-weight:700}
+.search-combobox-empty{color:#526777;cursor:default}
+@media(max-width:700px){.designer-exam-filters,.exam-archive-fields{grid-template-columns:1fr}}

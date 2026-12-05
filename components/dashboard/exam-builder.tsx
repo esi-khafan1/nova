@@ -18,17 +18,44 @@ import { PersianTimePicker } from "@/components/dashboard/persian-time-picker";
 import { allKonkurBookletTitles, konkurBookletPresets } from "@/lib/konkur-presets";
 import { toPersianDigits } from "@/lib/persian-date";
 import { studyFieldLabels, type StudyField } from "@/lib/study-catalog";
+import { SearchCombobox } from "@/components/dashboard/search-combobox";
+import { archiveChapters, archiveSubjects } from "@/lib/exam-archive-catalog";
 
 type BookletItem = { id: string; title: string; pdfUrl: string; explanationPdfUrl: string; questionCount: number; durationMinutes: number; keyAnswers: Record<string, number> };
 
-export type ExamBuilderInitial = {id:string;title:string;description:string|null;examField:StudyField|"";booklets:BookletItem[];students:ExamStudent[];scheduledDate:string;scheduledTime:string;windowEndTime:string|null;boxIds?:string[]};
-export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],copiedFrom}:{initial?:ExamBuilderInitial;boxes?:ExamBox[];initialBoxId?:string;takenStudentIds?:string[];copiedFrom?:string}) {
+export type ExamBuilderInitial = {id:string;title:string;description:string|null;examField:StudyField|"";booklets:BookletItem[];students:ExamStudent[];scheduledDate:string;scheduledTime:string;windowEndTime:string|null;boxIds?:string[];status?:string;archiveSubject?:string|null;archiveChapter?:string|null};
+/** An archived exam picked while the form is open: only its content is loaded; students, boxes and times stay. */
+export type ExamBuilderLoaded = { nonce: number; title: string; description: string | null; examField: StudyField | ""; booklets: BookletItem[]; takenStudentIds: string[] };
+export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],copiedFrom,loaded,archiveHref}:{initial?:ExamBuilderInitial;boxes?:ExamBox[];initialBoxId?:string;takenStudentIds?:string[];copiedFrom?:string;loaded?:ExamBuilderLoaded;archiveHref?:string}) {
   const uid = useId();
+  const isArchive = initial?.status === "archived";
+  const canArchiveHere = !initial?.id || isArchive;
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [copiedTitle, setCopiedTitle] = useState(copiedFrom);
+  const [taken, setTaken] = useState<string[]>(takenStudentIds);
+  const [archiveSubject, setArchiveSubject] = useState(initial?.archiveSubject ?? "");
+  const [archiveChapter, setArchiveChapter] = useState(initial?.archiveChapter ?? "");
+  const [archiveAttempted, setArchiveAttempted] = useState(false);
+  const archiveSubjectOptions = archiveSubject && !archiveSubjects.includes(archiveSubject) ? [archiveSubject, ...archiveSubjects] : archiveSubjects;
+  const archiveChapterOptions = [...new Set([...(archiveChapter ? [archiveChapter] : []), ...archiveChapters(archiveSubject)])];
   const [publicationAttempted, setPublicationAttempted] = useState(false);
   const publicationPanel = useRef<HTMLElement>(null);
   const [examField, setExamField] = useState<StudyField | "">(initial?.examField??"");
   const [booklets, setBooklets] = useState<BookletItem[]>(initial?.booklets??[{ id: `${uid}-b1`, title: "ریاضی", pdfUrl: "", explanationPdfUrl: "", questionCount: 20, durationMinutes: 30, keyAnswers: {} }]);
   const [students,setStudents]=useState<ExamStudent[]>(initial?.students??[]);
+  // Load an archived exam's content in place; students, boxes and schedule are kept.
+  useEffect(() => {
+    if (!loaded) return;
+    setExamField(loaded.examField);
+    setBooklets(loaded.booklets);
+    setTitle(loaded.title);
+    setDescription(loaded.description ?? "");
+    setCopiedTitle(loaded.title);
+    setTaken(loaded.takenStudentIds);
+    setPublicationAttempted(false);
+    document.getElementById("exam-builder")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [loaded]);
   const [boxIds, setBoxIds] = useState<string[]>(() => {
     const linked = initial?.id
       ? boxes.filter((box) => box.linked_exam_id === initial.id || initial.boxIds?.includes(box.item_id)).map((box) => box.item_id)
@@ -93,6 +120,7 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
   const readiness = examPublicationReadiness(booklets, assignedStudentCount, windowValid);
   const { allKeysComplete, durationValid } = readiness;
   const canPublish = readiness.canPublish && scheduleValid;
+  const canArchive = readiness.allBookletsHavePdf && allKeysComplete && durationValid && archiveSubject.trim().length > 0;
 
   const focusPublicationCheck = () => {
     setPublicationAttempted(true);
@@ -105,6 +133,10 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
       event.preventDefault();
       focusPublicationCheck();
     }
+    if (submitter?.getAttribute("value") === "archived" && !canArchive) {
+      event.preventDefault();
+      setArchiveAttempted(true);
+    }
   };
   const focusMissingKey = (bookletIndex: number, question: number) => {
     const row = document.getElementById(`${uid}-key-${bookletIndex}-${question}`);
@@ -116,27 +148,27 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
 
   return <form action={saveExam} onSubmit={checkPublication} className="portal-card exam-builder" id="exam-builder">
     <input type="hidden" name="exam_id" value={initial?.id??""}/><input type="hidden" name="student_ids" value={JSON.stringify(students.map(s=>s.id))}/><input type="hidden" name="box_ids" value={JSON.stringify(boxIds)}/><input type="hidden" name="booklets" value={JSON.stringify(booklets)} /><input type="hidden" name="exam_field" value={examField} /><input type="hidden" name="scheduling_mode" value="floating" />{!needsManualDate && <input type="hidden" name="scheduled_date" value={effectiveDate} />}
-    <div className="portal-card-title"><div><span>آزمون کنکوری</span><h2>{copiedFrom?"اختصاص دوبارهٔ آزمون":initial?.id?"ویرایش آزمون دفترچه‌ای":"ساخت آزمون دفترچه‌ای"}</h2></div><div className="exam-summary-pill"><span>{toPersianDigits(booklets.length)} دفترچه</span><span>·</span><span>{toPersianDigits(totalQuestions)} سؤال</span><span>·</span><span>{toPersianDigits(totalDuration)} دقیقه</span></div></div>
+    <div className="portal-card-title"><div><span>آزمون کنکوری</span><h2>{isArchive?"ویرایش آزمون بایگانی":copiedTitle?"اختصاص دوبارهٔ آزمون":initial?.id?"ویرایش آزمون دفترچه‌ای":"ساخت آزمون دفترچه‌ای"}</h2>{archiveHref&&!initial?.id&&<a className="button secondary exam-archive-jump" href={archiveHref}>انتخاب از آزمون‌های من</a>}</div><div className="exam-summary-pill"><span>{toPersianDigits(booklets.length)} دفترچه</span><span>·</span><span>{toPersianDigits(totalQuestions)} سؤال</span><span>·</span><span>{toPersianDigits(totalDuration)} دقیقه</span></div></div>
     <div className="exam-meta-grid">
       <label>رشته امتحانی (اختیاری)<select style={{ color: "#14263b", backgroundColor: "#fffdf8" }} value={examField} onChange={(event) => applyExamField(event.target.value as StudyField | "")}><option style={{ color: "#14263b", backgroundColor: "#fffdf8" }} value="">بدون الگوی رشته</option>{Object.entries(studyFieldLabels).map(([value, label]) => <option style={{ color: "#14263b", backgroundColor: "#fffdf8" }} key={value} value={value}>{label}</option>)}</select></label>
-      <label>عنوان آزمون<input name="title" defaultValue={initial?.title} required minLength={3} maxLength={160} placeholder="مثلاً شبیه‌ساز کنکور تجربی مرحله ۱" /></label>
+      <label>عنوان آزمون<input name="title" value={title} onChange={event => setTitle(event.target.value)} required minLength={3} maxLength={160} placeholder="مثلاً شبیه‌ساز کنکور تجربی مرحله ۱" /></label>
 
-      {needsManualDate ? <label>روز آزمون دانش‌آموزان انتخابی<PersianDatePicker name="scheduled_date" value={scheduledDate} onChange={changeScheduledDate} selectionMode="day" minDate={scheduleBounds.date} todayDate={today} /></label> : null}
+      {!isArchive && <>{needsManualDate ? <label>روز آزمون دانش‌آموزان انتخابی<PersianDatePicker name="scheduled_date" value={scheduledDate} onChange={changeScheduledDate} selectionMode="day" minDate={scheduleBounds.date} todayDate={today} /></label> : null}
       <label>ساعت شروع<PersianTimePicker name="scheduled_time" value={scheduledTime} onChange={setScheduledTime} minTime={effectiveDate === scheduleBounds.date ? scheduleBounds.time : undefined} disabled={effectiveDate === today && !todayHasTime} /></label>
-      <label>آخرین ساعت شروع<PersianTimePicker name="start_window_end_time" value={windowEndTime} onChange={setWindowEndTime} minTime={timeAfter(scheduledTime, 1) ?? undefined} disabled={!timeAfter(scheduledTime, 1)}/></label>
-      <p className="exam-field-wide exam-timing-hint">دانش‌آموز از ساعت شروع تا قبل از آخرین ساعت شروع می‌تواند آزمون را شروع کند و از لحظهٔ شروع، تمام مدت آزمون را دارد. ساعت‌ها به وقت تهران هستند.</p>
-      {boxDays.length > 0 && <p className="exam-field-wide exam-timing-hint" role="status">دانش‌آموزان باکس‌ها آزمون را در روز باکس برنامهٔ خودشان شروع می‌کنند ({boxDays.map(day => boxLabel({ box_date: day } as ExamBox)).join("، ")}).{manualStudentCount > 0 ? ` روز این بخش فقط برای ${toPersianDigits(manualStudentCount)} دانش‌آموزی است که دستی و بدون باکس انتخاب شده‌اند.` : ""}{boxedPickedCount > 0 ? ` ${toPersianDigits(boxedPickedCount)} دانش‌آموزِ انتخابی، باکس انتخاب‌شده هم دارد و روز باکسش حساب می‌شود.` : ""}</p>}
-      <label className="exam-field-wide">توضیحات و راهنمای آزمون<textarea defaultValue={initial?.description??""} name="description" maxLength={3000} rows={2} placeholder="توضیحات کلی درباره شرایط آزمون، نمره منفی و ترتیب دفترچه‌ها..." /></label>
+      <label>آخرین ساعت شروع<PersianTimePicker name="start_window_end_time" value={windowEndTime} onChange={setWindowEndTime} minTime={timeAfter(scheduledTime, 1) ?? undefined} disabled={!timeAfter(scheduledTime, 1)}/></label></>}
+      {!isArchive && <p className="exam-field-wide exam-timing-hint">دانش‌آموز از ساعت شروع تا قبل از آخرین ساعت شروع می‌تواند آزمون را شروع کند و از لحظهٔ شروع، تمام مدت آزمون را دارد. ساعت‌ها به وقت تهران هستند.</p>}
+      {!isArchive && boxDays.length > 0 && <p className="exam-field-wide exam-timing-hint" role="status">دانش‌آموزان باکس‌ها آزمون را در روز باکس برنامهٔ خودشان شروع می‌کنند ({boxDays.map(day => boxLabel({ box_date: day } as ExamBox)).join("، ")}).{manualStudentCount > 0 ? ` روز این بخش فقط برای ${toPersianDigits(manualStudentCount)} دانش‌آموزی است که دستی و بدون باکس انتخاب شده‌اند.` : ""}{boxedPickedCount > 0 ? ` ${toPersianDigits(boxedPickedCount)} دانش‌آموزِ انتخابی، باکس انتخاب‌شده هم دارد و روز باکسش حساب می‌شود.` : ""}</p>}
+      <label className="exam-field-wide">توضیحات و راهنمای آزمون<textarea value={description} onChange={event => setDescription(event.target.value)} name="description" maxLength={3000} rows={2} placeholder="توضیحات کلی درباره شرایط آزمون، نمره منفی و ترتیب دفترچه‌ها..." /></label>
     </div>
-    {effectiveDate === today && <p className="exam-schedule-hint" role="status">{todayHasTime ? `ساعت‌ها به وقت تهران هستند؛ اولین زمان مجاز امروز ${toPersianDigits(scheduleBounds.time)} است (حداقل ۵ دقیقه پس از زمان فعلی).` : "برای امروز زمان مجازی باقی نمانده است؛ روز بعد را انتخاب کن."}</p>}
-    {copiedFrom&&<p className="portal-alert success" role="status">این یک نسخهٔ تازه از «{copiedFrom}» است؛ دفترچه‌ها، کلید و پاسخنامه‌ها آماده‌اند. فقط روز، ساعت و دانش‌آموزها را انتخاب کن. نتایج آزمون قبلی جدا می‌ماند.</p>}
-    <ExamStudentPicker selected={students} onChange={setStudents} takenIds={takenStudentIds}/>
+    {!isArchive && effectiveDate === today && <p className="exam-schedule-hint" role="status">{todayHasTime ? `ساعت‌ها به وقت تهران هستند؛ اولین زمان مجاز امروز ${toPersianDigits(scheduleBounds.time)} است (حداقل ۵ دقیقه پس از زمان فعلی).` : "برای امروز زمان مجازی باقی نمانده است؛ روز بعد را انتخاب کن."}</p>}
+    {copiedTitle&&!isArchive&&<p className="portal-alert success" role="status">این یک نسخهٔ تازه از «{copiedTitle}» است؛ دفترچه‌ها، کلید و پاسخنامه‌ها آماده‌اند. دانش‌آموزها، باکس‌ها و ساعتی که انتخاب کرده بودی سر جایشان مانده‌اند. نتایج آزمون قبلی جدا می‌ماند.</p>}
+    {!isArchive && <><ExamStudentPicker selected={students} onChange={setStudents} takenIds={taken}/>
     <ExamBoxPicker
       boxes={boxes}
       selectedIds={boxIds}
       onChange={setBoxIds}
       examId={initial?.id}
-    />
+    /></>}
     {examField&&<p className="portal-alert success">الگوی استاندارد کنکور (ساختار تأییدشدهٔ ۱۴۰۴) فعال است؛ تعداد، ترتیب، زمان و بازهٔ دروس ثابت‌اند. فقط PDF و کلید را وارد کن. برای آزمون سفارشی «بدون الگوی رشته» را انتخاب کن.</p>}
     <div className="exam-booklets-section"><div className="exam-booklets-heading"><div><h3>دفترچه‌های آزمون</h3><p>مانند کنکور سراسری، هر دفترچه شامل فایل سؤالات، تعداد سؤال و زمان‌بندی مستقل خود است.</p></div></div><div className="exam-booklets-list">
       {booklets.map((booklet, bIndex) => { const range = bookletRanges[bIndex]; const qList = Array.from({ length: range.count }, (_, i) => range.start + i); return <article key={booklet.id} className="exam-booklet-card">
@@ -148,7 +180,7 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
         <details className="exam-key-accordion" open><summary><span>کلید سؤالات {toPersianDigits(range.start)} تا {toPersianDigits(range.end)} (تصحیح خودکار)</span><span className="exam-key-count">{toPersianDigits(countBookletKeys(booklet.keyAnswers, range.start, range.count))} از {toPersianDigits(range.count)} تعیین شده</span></summary><div className="exam-key-content"><div className="exam-key-grid">{qList.map((qNum) => { const selected = booklet.keyAnswers[String(qNum)]; return <div key={qNum} id={`${uid}-key-${bIndex}-${qNum}`} className="exam-key-item" data-incomplete={publicationAttempted && countBookletKeys(booklet.keyAnswers, qNum, 1) === 0 || undefined}><span className="exam-key-num">{toPersianDigits(qNum)}</span><div className="exam-key-options">{[1,2,3,4].map((opt) => <button type="button" key={opt} aria-label={`سؤال ${toPersianDigits(qNum)}، گزینهٔ ${toPersianDigits(opt)}`} aria-pressed={selected === opt} className={`exam-key-btn ${selected === opt ? "selected" : ""}`} onClick={() => setQuestionKey(bIndex, qNum, opt)}>{toPersianDigits(opt)}</button>)}</div></div>; })}</div></div></details>
       </article>; })}
     </div>{!examField&&<button type="button" className="button secondary exam-add-booklet-btn" onClick={addBooklet}>+ افزودن درس / دفترچه جدید</button>}</div>
-    <section className={`exam-publication-check${canPublish ? " is-ready" : ""}`} ref={publicationPanel} tabIndex={-1} id={`${uid}-publication`} aria-labelledby={`${uid}-publication-title`}>
+    {!isArchive && <section className={`exam-publication-check${canPublish ? " is-ready" : ""}`} ref={publicationPanel} tabIndex={-1} id={`${uid}-publication`} aria-labelledby={`${uid}-publication-title`}>
       <h3 id={`${uid}-publication-title`}>آمادگی انتشار آزمون</h3>
       {publicationAttempted && !canPublish && <p className="exam-publication-error" role="alert">انتشار انجام نشد؛ موارد زیر را کامل کن. اطلاعات فرم حفظ شده‌اند.</p>}
       <ul className="exam-publication-summary">
@@ -166,11 +198,21 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
       {!windowValid && <p className="exam-publication-gap">پایان بازه باید بعد از شروع بازه و در همان روز باشد.</p>}
       {!durationValid && <p className="exam-publication-gap">زمان هر دفترچه باید بین ۱ تا ۳۶۰ دقیقه و مجموع زمان دفترچه‌ها حداکثر ۶۰۰ دقیقه باشد.</p>}
       {canPublish && <p className="exam-publication-ready" role="status">دانش‌آموزها، PDFها و کلیدها کامل‌اند؛ آزمون آمادهٔ انتشار است.</p>}
-    </section>
-    <p role="status">{!windowValid ? "پایان بازه باید بعد از شروع بازه و در همان روز باشد." : !durationValid ? "مجموع زمان دفترچه‌ها نباید بیشتر از ۶۰۰ دقیقه باشد." : !allKeysComplete && "برای انتشار آزمون، گزینهٔ صحیح تمام سؤال‌ها را مشخص کن. ذخیرهٔ پیش‌نویس با کلید ناقص ممکن است."}</p>
+    </section>}
+    {canArchiveHere && <section className="exam-box-picker" aria-labelledby={`${uid}-archive-title`}>
+      <h3 id={`${uid}-archive-title`}>ذخیره در بایگانی</h3>
+      <p>آزمون بایگانی تاریخ و دانش‌آموز ندارد و برای کسی منتشر نمی‌شود؛ هر وقت خواستی از «آزمون‌های من» با «اختصاص دوباره» به دانش‌آموزها می‌دهی. PDF و کلید همهٔ سؤال‌ها باید کامل باشد.</p>
+      <div className="exam-archive-fields">
+        <SearchCombobox label="درس" name="archive_subject" value={archiveSubject} options={archiveSubjectOptions} onChange={value => { setArchiveSubject(value); if (value !== archiveSubject) setArchiveChapter(""); }} placeholder="جست‌وجو و انتخاب درس" />
+        <SearchCombobox label="فصل (اختیاری)" name="archive_chapter" value={archiveChapter} options={archiveChapterOptions} onChange={setArchiveChapter} placeholder={archiveSubject ? "جست‌وجو و انتخاب فصل" : "اول درس را انتخاب کن"} emptyLabel="بدون فصل" disabled={!archiveSubject} />
+      </div>
+      {archiveAttempted && !canArchive && <p className="exam-archive-error" role="alert">{!archiveSubject.trim() ? "درس آزمون را انتخاب کن." : !readiness.allBookletsHavePdf ? "PDF همهٔ دفترچه‌ها باید بارگذاری شود." : !allKeysComplete ? "کلید همهٔ سؤال‌ها باید مشخص شود." : "زمان دفترچه‌ها معتبر نیست."}</p>}
+      <button className="button secondary" name="status" value="archived">{isArchive ? "ذخیرهٔ تغییرات" : "ذخیره در بایگانی"}</button>
+    </section>}
+    {!isArchive && <><p role="status">{!windowValid ? "پایان بازه باید بعد از شروع بازه و در همان روز باشد." : !durationValid ? "مجموع زمان دفترچه‌ها نباید بیشتر از ۶۰۰ دقیقه باشد." : !allKeysComplete && "برای انتشار آزمون، گزینهٔ صحیح تمام سؤال‌ها را مشخص کن. ذخیرهٔ پیش‌نویس با کلید ناقص ممکن است."}</p>
     <div className="exam-actions">
       <button className="button secondary" name="status" value="draft" disabled={!durationValid || !windowValid}>ذخیره پیش‌نویس</button>
       <button className="button" name="status" value="published" aria-describedby={`${uid}-publication`} onClick={event => { if (!canPublish) { event.preventDefault(); focusPublicationCheck(); } }} title={canPublish ? "آزمون آمادهٔ انتشار است" : "موارد باقی‌مانده در بخش آمادگی انتشار نمایش داده می‌شوند"}>انتشار آزمون کنکوری</button>
-    </div>
+    </div></>}
   </form>;
 }
