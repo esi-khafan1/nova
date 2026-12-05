@@ -199,7 +199,7 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
       {!durationValid && <p className="exam-publication-gap">زمان هر دفترچه باید بین ۱ تا ۳۶۰ دقیقه و مجموع زمان دفترچه‌ها حداکثر ۶۰۰ دقیقه باشد.</p>}
       {canPublish && <p className="exam-publication-ready" role="status">دانش‌آموزها، PDFها و کلیدها کامل‌اند؛ آزمون آمادهٔ انتشار است.</p>}
     </section>}
-    {canArchiveHere && <section className="exam-box-picker" aria-labelledby={`${uid}-archive-title`}>
+    {canArchiveHere && <section className="exam-archive-box" aria-labelledby={`${uid}-archive-title`}>
       <h3 id={`${uid}-archive-title`}>ذخیره در بایگانی</h3>
       <p>آزمون بایگانی تاریخ و دانش‌آموز ندارد و برای کسی منتشر نمی‌شود؛ هر وقت خواستی از «بایگانی» با «اختصاص دوباره» به دانش‌آموزها می‌دهی. PDF و کلید همهٔ سؤال‌ها باید کامل باشد.</p>
       <div className="exam-archive-fields">
