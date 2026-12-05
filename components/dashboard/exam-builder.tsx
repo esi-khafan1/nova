@@ -22,7 +22,7 @@ import { studyFieldLabels, type StudyField } from "@/lib/study-catalog";
 type BookletItem = { id: string; title: string; pdfUrl: string; explanationPdfUrl: string; questionCount: number; durationMinutes: number; keyAnswers: Record<string, number> };
 
 export type ExamBuilderInitial = {id:string;title:string;description:string|null;examField:StudyField|"";booklets:BookletItem[];students:ExamStudent[];scheduledDate:string;scheduledTime:string;windowEndTime:string|null;boxIds?:string[]};
-export function ExamBuilder({initial,boxes=[],initialBoxId}:{initial?:ExamBuilderInitial;boxes?:ExamBox[];initialBoxId?:string}) {
+export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],copiedFrom}:{initial?:ExamBuilderInitial;boxes?:ExamBox[];initialBoxId?:string;takenStudentIds?:string[];copiedFrom?:string}) {
   const uid = useId();
   const [publicationAttempted, setPublicationAttempted] = useState(false);
   const publicationPanel = useRef<HTMLElement>(null);
@@ -107,9 +107,9 @@ export function ExamBuilder({initial,boxes=[],initialBoxId}:{initial?:ExamBuilde
     row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
   };
 
-  return <form action={saveExam} onSubmit={checkPublication} className="portal-card exam-builder">
+  return <form action={saveExam} onSubmit={checkPublication} className="portal-card exam-builder" id="exam-builder">
     <input type="hidden" name="exam_id" value={initial?.id??""}/><input type="hidden" name="student_ids" value={JSON.stringify(students.map(s=>s.id))}/><input type="hidden" name="box_ids" value={JSON.stringify(boxIds)}/><input type="hidden" name="booklets" value={JSON.stringify(booklets)} /><input type="hidden" name="exam_field" value={examField} />
-    <div className="portal-card-title"><div><span>آزمون کنکوری</span><h2>{initial?"ویرایش آزمون دفترچه‌ای":"ساخت آزمون دفترچه‌ای"}</h2></div><div className="exam-summary-pill"><span>{toPersianDigits(booklets.length)} دفترچه</span><span>·</span><span>{toPersianDigits(totalQuestions)} سؤال</span><span>·</span><span>{toPersianDigits(totalDuration)} دقیقه</span></div></div>
+    <div className="portal-card-title"><div><span>آزمون کنکوری</span><h2>{copiedFrom?"اختصاص دوبارهٔ آزمون":initial?.id?"ویرایش آزمون دفترچه‌ای":"ساخت آزمون دفترچه‌ای"}</h2></div><div className="exam-summary-pill"><span>{toPersianDigits(booklets.length)} دفترچه</span><span>·</span><span>{toPersianDigits(totalQuestions)} سؤال</span><span>·</span><span>{toPersianDigits(totalDuration)} دقیقه</span></div></div>
     <div className="exam-meta-grid">
       <label>رشته امتحانی (اختیاری)<select style={{ color: "#14263b", backgroundColor: "#fffdf8" }} value={examField} onChange={(event) => applyExamField(event.target.value as StudyField | "")}><option style={{ color: "#14263b", backgroundColor: "#fffdf8" }} value="">بدون الگوی رشته</option>{Object.entries(studyFieldLabels).map(([value, label]) => <option style={{ color: "#14263b", backgroundColor: "#fffdf8" }} key={value} value={value}>{label}</option>)}</select></label>
       <label>عنوان آزمون<input name="title" defaultValue={initial?.title} required minLength={3} maxLength={160} placeholder="مثلاً شبیه‌ساز کنکور تجربی مرحله ۱" /></label>
@@ -121,7 +121,8 @@ export function ExamBuilder({initial,boxes=[],initialBoxId}:{initial?:ExamBuilde
       <label className="exam-field-wide">توضیحات و راهنمای آزمون<textarea defaultValue={initial?.description??""} name="description" maxLength={3000} rows={2} placeholder="توضیحات کلی درباره شرایط آزمون، نمره منفی و ترتیب دفترچه‌ها..." /></label>
     </div>
     {scheduledDate === today && <p className="exam-schedule-hint" role="status">{todayHasTime ? `ساعت‌ها به وقت تهران هستند؛ اولین زمان مجاز امروز ${toPersianDigits(scheduleBounds.time)} است (حداقل ۵ دقیقه پس از زمان فعلی).` : "برای امروز زمان مجازی باقی نمانده است؛ روز بعد را انتخاب کن."}</p>}
-    <ExamStudentPicker selected={students} onChange={setStudents}/>
+    {copiedFrom&&<p className="portal-alert success" role="status">این یک نسخهٔ تازه از «{copiedFrom}» است؛ دفترچه‌ها، کلید و پاسخنامه‌ها آماده‌اند. فقط روز، ساعت و دانش‌آموزها را انتخاب کن. نتایج آزمون قبلی جدا می‌ماند.</p>}
+    <ExamStudentPicker selected={students} onChange={setStudents} takenIds={takenStudentIds}/>
     <ExamBoxPicker
       boxes={boxes}
       selectedIds={boxIds}

@@ -1,27 +1,41 @@
-import Link from "next/link";
+import { DesignerExamList } from "@/components/dashboard/designer-exam-list";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { ExamBuilder } from "@/components/dashboard/exam-builder";
-import { boxLabel, type ExamBox } from "@/lib/exam-boxes";
+import type { ExamBox } from "@/lib/exam-boxes";
+import type { ExamBuilderInitial } from "@/components/dashboard/exam-builder";
+import type { ExamBooklet } from "@/lib/exams";
+import type { StudyField } from "@/lib/study-catalog";
+import { tehranDateTime } from "@/lib/exam-schedule";
 import { requireProfile } from "@/lib/auth";
 import { examSaveErrorMessage } from "@/lib/exam-save-errors";
 import { formatExamSchedule } from "@/lib/exams";
-import { toPersianDigits } from "@/lib/persian-date";
 export default async function ExamDesignerPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
  const {supabase,profile}=await requireProfile(["exam_designer"]);const params=await searchParams;
  const [{data:exams,error},{data:boxesData,error:boxesError},{data:notesData,error:notesError}]=await Promise.all([
-  supabase.from("exams").select("id,title,status,starts_at,duration_minutes").eq("counselor_id",profile.id).order("created_at",{ascending:false}),
+  supabase.from("exams").select("id,title,status,starts_at,duration_minutes,exam_booklets(title,sort_order,subject_ranges)").eq("counselor_id",profile.id).order("created_at",{ascending:false}),
   supabase.rpc("designer_exam_boxes"),
   supabase.rpc("designer_exam_box_notes"),
  ]);
  const notes=new Map(((notesData??[]) as {item_id:string;note:string}[]).map(row=>[row.item_id,row.note]));
  const boxes=((Array.isArray(boxesData)?boxesData:[]) as ExamBox[]).map(box=>({...box,note:notes.get(box.item_id)??null}));
- const pending=boxes.filter(box=>!box.linked_exam_id);
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ const copyId=params.copy&&uuid.test(params.copy)?params.copy:null;
+ let copyInitial:ExamBuilderInitial|undefined; let copyTitle:string|undefined; let takenIds:string[]=[]; let copyError=false;
+ if(copyId){
+  const [{data:source},{data:payload,error:payloadError},{data:attempts}]=await Promise.all([
+   supabase.from("exams").select("id,title,description,exam_field").eq("id",copyId).eq("counselor_id",profile.id).maybeSingle(),
+   supabase.rpc("designer_exam_details",{target_exam_id:copyId}),
+   supabase.rpc("designer_exam_attempts",{target_exam_id:copyId}).range(0,4999),
+  ]);
+  if(!source||payloadError||!payload) copyError=true; else {
+   copyTitle=source.title;
+   takenIds=[...new Set(((attempts??[]) as {student_id:string}[]).map(a=>a.student_id))];
+   copyInitial={id:"",title:source.title,description:source.description,examField:(source.exam_field??"") as StudyField|"",scheduledDate:tehranDateTime(new Date(Date.now()+86400000)).date,scheduledTime:"09:00",windowEndTime:null,students:[],boxIds:[],
+    booklets:(Array.isArray(payload.booklets)?payload.booklets as ExamBooklet[]:[]).map((b,i)=>({id:`copy-${i}-${b.id}`,title:b.title,pdfUrl:b.pdf_url??"",explanationPdfUrl:b.explanation_pdf_url??"",questionCount:b.question_count,durationMinutes:b.duration_minutes,keyAnswers:b.key_answers??{}}))};
+  }
+ }
  return <DashboardShell role="exam_designer" name={profile.full_name}><section className="portal-heading"><div><span>پنل طراح آزمون</span><h1>طراحی و مدیریت آزمون</h1><p>دفترچه‌ها را آماده کن، کلید را وارد کن و دانش‌آموزان دارای مشاور را با جست‌وجوی نام به آزمون اضافه کن.</p></div></section>
  {params.saved&&<div className="portal-alert success">{params.saved==="published"?"آزمون منتشر شد و برای دانش‌آموزهای انتخاب‌شده قابل مشاهده است.":"پیش‌نویس ذخیره شد."}</div>}{params.error&&<div className="portal-alert error">{examSaveErrorMessage(params.error)}</div>}
- <section className="portal-card exam-box-requests"><div className="portal-card-title"><div><span>درخواست‌های مشاورها</span><h2>باکس‌های آزمون منتظر طراحی</h2></div><span className="exam-summary-pill">{toPersianDigits(pending.length)} درخواست</span></div>
- <p>هر باکس فقط یک «آزمون» در برنامه‌ هفتگی مشاور است؛ روز و درس همان باکس اینجا نمایش داده می‌شود. آزمون شبیه‌ساز ارسال نمی‌شود.</p>
- {notesError&&<p role="alert">راهنمای مشاور برای باکس‌ها دریافت نشد؛ دوباره صفحه را باز کن.</p>}
- {boxesError?<p role="alert">دریافت باکس‌های آزمون انجام نشد؛ دوباره صفحه را باز کن.</p>:pending.length?<div className="exam-list">{pending.map(box=><article key={box.item_id}><div><h3>{box.student_name} · {box.subject}</h3><p>{boxLabel(box)} · {box.chapter||"مبحث آزاد"} · {toPersianDigits(box.duration_minutes)} دقیقه</p>{box.note&&<p>راهنمای مشاور برای طراح: {box.note}</p>}</div><Link className="button secondary" href={`/dashboard/exam_designer?box=${box.item_id}#exam-boxes`}>ساخت آزمون برای این باکس</Link></article>)}</div>:<p>فعلاً باکس آزمون تازه‌ای ارسال نشده است.</p>}
- </section>
- <ExamBuilder boxes={boxes} initialBoxId={params.box}/><section className="portal-card"><h2>آزمون‌های من</h2>{error?<p role="alert">دریافت آزمون‌ها انجام نشد.</p>:exams?.length?<div className="exam-list">{exams.map(e=><article key={e.id}><div><h3>{e.title}</h3><p>{e.status==="published"?"منتشرشده":e.status==="draft"?"پیش‌نویس":"بایگانی"} · {formatExamSchedule(e.starts_at)} · {e.duration_minutes.toLocaleString("fa-IR")} دقیقه</p></div><Link className="button secondary" href={`/dashboard/exam_designer/${e.id}`}>مدیریت آزمون و دانش‌آموزها</Link></article>)}</div>:<p>هنوز آزمونی نساخته‌ای.</p>}</section></DashboardShell>;
+ {copyError&&<div className="portal-alert error" role="alert">اطلاعات آزمون قبلی دریافت نشد؛ دوباره تلاش کن.</div>}
+ <ExamBuilder key={copyId??"new"} boxes={boxes} initialBoxId={copyId?undefined:params.box} initial={copyInitial} copiedFrom={copyTitle} takenStudentIds={takenIds}/><section className="portal-card"><h2>آزمون‌های من</h2>{error?<p role="alert">دریافت آزمون‌ها انجام نشد.</p>:<DesignerExamList exams={(exams??[]).map(e=>({id:e.id,title:e.title,statusLabel:e.status==="published"?"منتشرشده":e.status==="draft"?"پیش‌نویس":"بایگانی",schedule:formatExamSchedule(e.starts_at),duration:e.duration_minutes,subjects:[...new Set(((e.exam_booklets??[]) as {title:string;sort_order:number;subject_ranges:{title?:string}[]|null}[]).sort((a,b)=>a.sort_order-b.sort_order).flatMap(b=>[b.title,...(Array.isArray(b.subject_ranges)?b.subject_ranges.map(r=>r.title??""):[])]).filter(Boolean))]}))}/>}</section></DashboardShell>;
 }
