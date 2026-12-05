@@ -1,3 +1,4 @@
+import { boxWindowMap, withBoxWindow } from "@/lib/box-exam-windows";
 import Link from "next/link";
 import { beginFloatingExam, submitSavedFloatingExam } from "@/app/dashboard/exams/actions";
 import { getFloatingExamEntryState, floatingSessionDeadline, floatingExamErrorMessage, type FloatingExamSession } from "@/lib/floating-exams";
@@ -25,7 +26,7 @@ export default async function StudentExamPage({
   const { supabase, profile } = await requireProfile(["student"], true);
   if (profile.registration_status !== "active") redirect("/dashboard/student/exams");
 
-  const [{ data: exam }, { data: attempt }, { data: extensionsData }] = await Promise.all([
+  const [{ data: rawExam }, { data: attempt }, { data: extensionsData }, { data: boxWindowsData }] = await Promise.all([
     supabase
       .from("exams")
       .select(
@@ -43,9 +44,11 @@ export default async function StudentExamPage({
       .eq("student_id", profile.id)
       .maybeSingle(),
     supabase.rpc("student_exam_extensions"),
+    supabase.rpc("student_box_exam_windows"),
   ]);
 
-  if (!exam) notFound();
+  if (!rawExam) notFound();
+  const exam = withBoxWindow(rawExam, boxWindowMap(boxWindowsData));
   // Old in-flight forms may still land on the former ?submitted=1 URL.
   if (attempt && query.submitted === "1") redirect(`/dashboard/student/exams/${id}/review`);
 

@@ -40,14 +40,13 @@ export async function saveExam(formData: FormData) {
   const scheduledTime = clean(formData.get("scheduled_time"), 5);
   const rawBooklets = clean(formData.get("booklets"), 500_000);
   const examField = clean(formData.get("exam_field"), 40);
-  const schedulingMode = clean(formData.get("scheduling_mode"),20) || "fixed";
-  const window = schedulingMode === "floating" ? parseExamStartWindow(scheduledDate,scheduledTime,clean(formData.get("start_window_end_time"),5)) : null;
+  // Every designer exam is floating: a start window on one day.
+  const window = parseExamStartWindow(scheduledDate,scheduledTime,clean(formData.get("start_window_end_time"),5));
   const startsAt = new Date(`${scheduledDate}T${scheduledTime}:00+03:30`);
 
   if (
     (examId && !uuidPattern.test(examId)) ||
     title.length < 3 ||
-    !["fixed","floating"].includes(schedulingMode) ||
     !["draft", "published"].includes(status) ||
     !["", "mathematics", "experimental_sciences", "humanities", "arts", "foreign_languages"].includes(examField) ||
     description.length > 3000
@@ -56,7 +55,7 @@ export async function saveExam(formData: FormData) {
   if (Number.isNaN(startsAt.getTime()) || startsAt.getTime() <= Date.now() + 60_000)
     redirect("/dashboard/exam_designer?error=schedule");
 
-  if (schedulingMode === "floating" && !window) redirect("/dashboard/exam_designer?error=window");
+  if (!window) redirect("/dashboard/exam_designer?error=window");
 
   let booklets: RawBooklet[] = [];
   try {

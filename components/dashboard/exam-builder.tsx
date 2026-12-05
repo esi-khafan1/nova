@@ -2,7 +2,7 @@
 
 import { ExamStudentPicker, type ExamStudent } from "@/components/dashboard/exam-student-picker";
 import { ExamBoxPicker } from "@/components/dashboard/exam-box-picker";
-import type { ExamBox } from "@/lib/exam-boxes";
+import { boxLabel, type ExamBox } from "@/lib/exam-boxes";
 import "@/app/exam-designer.css";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { parseExamStartWindow } from "@/lib/floating-exams";
@@ -48,7 +48,6 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
   const today = scheduleBounds.today;
   const [scheduledDate, setScheduledDate] = useState(initial?.scheduledDate ?? tehranDateTime(new Date(clock + 86400000)).date);
   const [scheduledTime, setScheduledTime] = useState(initial?.scheduledTime??"09:00");
-  const [schedulingMode, setSchedulingMode] = useState(initial?.windowEndTime?"floating":"fixed");
   const [windowEndTime, setWindowEndTime] = useState(initial?.windowEndTime??"12:00");
   // Refresh an open form after time passes or the tab becomes visible again.
   useEffect(() => {
@@ -59,19 +58,26 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, []);
   const todayHasTime = scheduleBounds.date === today;
+  // Students reached through a planner box start on their own box day; the
+  // date field is only for students added by hand without a box.
+  const boxStudentIds = new Set(selectedBoxes.map((box) => box.student_id));
+  const manualStudentCount = students.filter((student) => !boxStudentIds.has(student.id)).length;
+  const boxDays = [...new Set(selectedBoxes.map((box) => box.box_date))].sort();
+  const needsManualDate = manualStudentCount > 0 || boxDays.length === 0;
+  const effectiveDate = needsManualDate ? scheduledDate : boxDays[0];
   useEffect(() => {
-    if (scheduledDate === scheduleBounds.date && scheduledTime < scheduleBounds.time) setScheduledTime(scheduleBounds.time);
-  }, [scheduledDate, scheduledTime, scheduleBounds.date, scheduleBounds.time]);
+    if (effectiveDate === scheduleBounds.date && scheduledTime < scheduleBounds.time) setScheduledTime(scheduleBounds.time);
+  }, [effectiveDate, scheduledTime, scheduleBounds.date, scheduleBounds.time]);
   useEffect(() => {
-    if (schedulingMode === "floating") setWindowEndTime(previous => validWindowEnd(scheduledTime, previous));
-  }, [scheduledTime, schedulingMode]);
+    setWindowEndTime(previous => validWindowEnd(scheduledTime, previous));
+  }, [scheduledTime]);
   const changeScheduledDate = (date: string) => {
     const bounds = earliestExamSchedule(new Date());
     setClock(Date.now());
     setScheduledDate(date);
     if (date === bounds.today && bounds.date === bounds.today) setScheduledTime(bounds.time);
   };
-  const scheduleValid = scheduledDate >= scheduleBounds.date && (scheduledDate !== scheduleBounds.date || scheduledTime >= scheduleBounds.time);
+  const scheduleValid = effectiveDate >= scheduleBounds.date && (effectiveDate !== scheduleBounds.date || scheduledTime >= scheduleBounds.time);
   let currentStart = 1;
   const bookletRanges = booklets.map((b) => { const start = currentStart; const count = Math.max(1, Number(b.questionCount) || 1); const end = start + count - 1; currentStart = end + 1; return { start, end, count }; });
   const totalQuestions = bookletRanges.reduce((acc, r) => acc + r.count, 0);
@@ -82,7 +88,7 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
   const addBooklet = () => setBooklets((prev) => [...prev, { id: `${uid}-b${Date.now()}`, title: titleSuggestions[0], pdfUrl: "", explanationPdfUrl: "", questionCount: 25, durationMinutes: 35, keyAnswers: {} }]);
   const removeBooklet = (index: number) => { if (booklets.length > 1) setBooklets((prev) => remapBookletKeys(prev, prev.filter((_, idx) => idx !== index))); };
   const applyExamField = (field: StudyField | "") => { setExamField(field); if (!field) setBooklets([{id:`${uid}-custom`,title:"ریاضی",pdfUrl:"",explanationPdfUrl:"",questionCount:20,durationMinutes:30,keyAnswers:{}}]); if (field) setBooklets(konkurBookletPresets[field].map((preset, index) => ({ id: `${uid}-${field}-${index}-${Date.now()}`, title: preset.title, pdfUrl: "", explanationPdfUrl: "", questionCount: preset.questionCount, durationMinutes: preset.durationMinutes, keyAnswers: {} }))); };
-  const windowValid = schedulingMode !== "floating" || Boolean(parseExamStartWindow(scheduledDate,scheduledTime,windowEndTime));
+  const windowValid = Boolean(parseExamStartWindow(effectiveDate,scheduledTime,windowEndTime));
   const readiness = examPublicationReadiness(booklets, assignedStudentCount, windowValid);
   const { allKeysComplete, durationValid } = readiness;
   const canPublish = readiness.canPublish && scheduleValid;
@@ -108,19 +114,18 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
   };
 
   return <form action={saveExam} onSubmit={checkPublication} className="portal-card exam-builder" id="exam-builder">
-    <input type="hidden" name="exam_id" value={initial?.id??""}/><input type="hidden" name="student_ids" value={JSON.stringify(students.map(s=>s.id))}/><input type="hidden" name="box_ids" value={JSON.stringify(boxIds)}/><input type="hidden" name="booklets" value={JSON.stringify(booklets)} /><input type="hidden" name="exam_field" value={examField} />
+    <input type="hidden" name="exam_id" value={initial?.id??""}/><input type="hidden" name="student_ids" value={JSON.stringify(students.map(s=>s.id))}/><input type="hidden" name="box_ids" value={JSON.stringify(boxIds)}/><input type="hidden" name="booklets" value={JSON.stringify(booklets)} /><input type="hidden" name="exam_field" value={examField} /><input type="hidden" name="scheduling_mode" value="floating" />{!needsManualDate && <input type="hidden" name="scheduled_date" value={effectiveDate} />}
     <div className="portal-card-title"><div><span>آزمون کنکوری</span><h2>{copiedFrom?"اختصاص دوبارهٔ آزمون":initial?.id?"ویرایش آزمون دفترچه‌ای":"ساخت آزمون دفترچه‌ای"}</h2></div><div className="exam-summary-pill"><span>{toPersianDigits(booklets.length)} دفترچه</span><span>·</span><span>{toPersianDigits(totalQuestions)} سؤال</span><span>·</span><span>{toPersianDigits(totalDuration)} دقیقه</span></div></div>
     <div className="exam-meta-grid">
       <label>رشته امتحانی (اختیاری)<select style={{ color: "#14263b", backgroundColor: "#fffdf8" }} value={examField} onChange={(event) => applyExamField(event.target.value as StudyField | "")}><option style={{ color: "#14263b", backgroundColor: "#fffdf8" }} value="">بدون الگوی رشته</option>{Object.entries(studyFieldLabels).map(([value, label]) => <option style={{ color: "#14263b", backgroundColor: "#fffdf8" }} key={value} value={value}>{label}</option>)}</select></label>
       <label>عنوان آزمون<input name="title" defaultValue={initial?.title} required minLength={3} maxLength={160} placeholder="مثلاً شبیه‌ساز کنکور تجربی مرحله ۱" /></label>
 
-      <label>نوع زمان‌بندی<select name="scheduling_mode" value={schedulingMode} onChange={event=>setSchedulingMode(event.target.value)}><option value="fixed">شروع هم‌زمان (حالت فعلی)</option><option value="floating">بازهٔ شروع شناور</option></select></label>
-      <label>روز برگزاری<PersianDatePicker name="scheduled_date" value={scheduledDate} onChange={changeScheduledDate} selectionMode="day" minDate={scheduleBounds.date} todayDate={today} /></label>
-      <label>{schedulingMode === "floating" ? "ابتدای بازهٔ شروع" : "ساعت شروع"}<PersianTimePicker name="scheduled_time" value={scheduledTime} onChange={setScheduledTime} minTime={scheduledDate === scheduleBounds.date ? scheduleBounds.time : undefined} disabled={scheduledDate === today && !todayHasTime} /></label>
-      {schedulingMode === "floating" && <><label>پایان بازهٔ شروع<PersianTimePicker name="start_window_end_time" value={windowEndTime} onChange={setWindowEndTime} minTime={timeAfter(scheduledTime, 1) ?? undefined} disabled={!timeAfter(scheduledTime, 1)}/></label><p className="exam-field-wide exam-timing-hint">شروع جدید فقط از ابتدای بازه تا قبل از ساعت پایان آن ممکن است. هر دانش‌آموز از لحظهٔ شروع، تمام مدت تعیین‌شدهٔ آزمون را دارد؛ بسته‌شدن بازه، آزمونِ شروع‌شده را قطع نمی‌کند. ساعت‌ها به وقت تهران هستند.</p></>}
+      <label>ساعت شروع<PersianTimePicker name="scheduled_time" value={scheduledTime} onChange={setScheduledTime} minTime={effectiveDate === scheduleBounds.date ? scheduleBounds.time : undefined} disabled={effectiveDate === today && !todayHasTime} /></label>
+      <label>آخرین ساعت شروع<PersianTimePicker name="start_window_end_time" value={windowEndTime} onChange={setWindowEndTime} minTime={timeAfter(scheduledTime, 1) ?? undefined} disabled={!timeAfter(scheduledTime, 1)}/></label>
+      <p className="exam-field-wide exam-timing-hint">دانش‌آموز از ساعت شروع تا قبل از آخرین ساعت شروع می‌تواند آزمون را شروع کند و از لحظهٔ شروع، تمام مدت آزمون را دارد. ساعت‌ها به وقت تهران هستند.</p>
       <label className="exam-field-wide">توضیحات و راهنمای آزمون<textarea defaultValue={initial?.description??""} name="description" maxLength={3000} rows={2} placeholder="توضیحات کلی درباره شرایط آزمون، نمره منفی و ترتیب دفترچه‌ها..." /></label>
     </div>
-    {scheduledDate === today && <p className="exam-schedule-hint" role="status">{todayHasTime ? `ساعت‌ها به وقت تهران هستند؛ اولین زمان مجاز امروز ${toPersianDigits(scheduleBounds.time)} است (حداقل ۵ دقیقه پس از زمان فعلی).` : "برای امروز زمان مجازی باقی نمانده است؛ روز بعد را انتخاب کن."}</p>}
+    {effectiveDate === today && <p className="exam-schedule-hint" role="status">{todayHasTime ? `ساعت‌ها به وقت تهران هستند؛ اولین زمان مجاز امروز ${toPersianDigits(scheduleBounds.time)} است (حداقل ۵ دقیقه پس از زمان فعلی).` : "برای امروز زمان مجازی باقی نمانده است؛ روز بعد را انتخاب کن."}</p>}
     {copiedFrom&&<p className="portal-alert success" role="status">این یک نسخهٔ تازه از «{copiedFrom}» است؛ دفترچه‌ها، کلید و پاسخنامه‌ها آماده‌اند. فقط روز، ساعت و دانش‌آموزها را انتخاب کن. نتایج آزمون قبلی جدا می‌ماند.</p>}
     <ExamStudentPicker selected={students} onChange={setStudents} takenIds={takenStudentIds}/>
     <ExamBoxPicker
@@ -128,10 +133,11 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
       selectedIds={boxIds}
       onChange={setBoxIds}
       examId={initial?.id}
-      onPickDate={(date) => {
-        if (!initial?.id && date >= scheduleBounds.date) changeScheduledDate(date);
-      }}
     />
+    <section className="exam-day-panel">
+      {needsManualDate ? <label>{boxDays.length || manualStudentCount ? "روز آزمون دانش‌آموزان انتخابی (بدون باکس برنامه)" : "روز آزمون"}<PersianDatePicker name="scheduled_date" value={scheduledDate} onChange={changeScheduledDate} selectionMode="day" minDate={scheduleBounds.date} todayDate={today} /></label> : null}
+      {boxDays.length > 0 && <p className="exam-timing-hint" role="status">دانش‌آموزان باکس‌ها آزمون را در روز باکس برنامهٔ خودشان شروع می‌کنند ({boxDays.map(day => boxLabel({ box_date: day } as ExamBox)).join("، ")}).{manualStudentCount > 0 ? ` روز بالا فقط برای ${toPersianDigits(manualStudentCount)} دانش‌آموزی است که دستی و بدون باکس انتخاب شده‌اند.` : ""}</p>}
+    </section>
     {examField&&<p className="portal-alert success">الگوی استاندارد کنکور (ساختار تأییدشدهٔ ۱۴۰۴) فعال است؛ تعداد، ترتیب، زمان و بازهٔ دروس ثابت‌اند. فقط PDF و کلید را وارد کن. برای آزمون سفارشی «بدون الگوی رشته» را انتخاب کن.</p>}
     <div className="exam-booklets-section"><div className="exam-booklets-heading"><div><h3>دفترچه‌های آزمون</h3><p>مانند کنکور سراسری، هر دفترچه شامل فایل سؤالات، تعداد سؤال و زمان‌بندی مستقل خود است.</p></div></div><div className="exam-booklets-list">
       {booklets.map((booklet, bIndex) => { const range = bookletRanges[bIndex]; const qList = Array.from({ length: range.count }, (_, i) => range.start + i); return <article key={booklet.id} className="exam-booklet-card">
