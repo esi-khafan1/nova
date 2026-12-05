@@ -35,3 +35,5 @@
 .designer-exam-search{display:grid;gap:6px;margin:8px 0 12px;font-weight:600}
 .designer-exam-search input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(20,38,59,.18);background:#fffdf8;color:#14263b}
 .exam-student-taken{display:block;color:#a15c00;font-weight:600}
+
+.designer-exam-pages{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}.designer-exam-pages span{color:#526777}.exam-box-picker .exam-selected-students{margin-block:.25rem .75rem}

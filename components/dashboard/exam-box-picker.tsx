@@ -9,13 +9,11 @@ export function ExamBoxPicker({
   selectedIds,
   onChange,
   examId,
-  onPickDate,
 }: {
   boxes: ExamBox[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
   examId?: string;
-  onPickDate?: (isoDate: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -58,6 +56,15 @@ export function ExamBoxPicker({
       <p className="exam-box-picker-count" aria-live="polite">
         {toPersianDigits(pending)} باکس بدون آزمون · {toPersianDigits(selected.size)} باکس انتخاب‌شده
       </p>
+      {selectedIds.length > 0 && (
+        <div className="exam-selected-students" aria-label="باکس‌های انتخاب‌شده">
+          {selectedIds.map((id) => boxes.find((box) => box.item_id === id)).filter((box): box is ExamBox => Boolean(box)).map((box) => (
+            <button type="button" key={box.item_id} onClick={() => toggle(box)} title="برداشتن این باکس">
+              {box.student_name} · {boxLabel(box)} · {box.subject} ×
+            </button>
+          ))}
+        </div>
+      )}
       <label className="exam-box-picker-search">
         جست‌وجوی دانش‌آموز، درس یا تاریخ
         <input
@@ -100,16 +107,6 @@ export function ExamBoxPicker({
                   {linkedHere && !isSelected && <small>این باکس به آزمون حاضر متصل است.</small>}
                 </span>
               </label>
-              {onPickDate && (
-                <button
-                  type="button"
-                  className="exam-box-row-date"
-                  onClick={() => onPickDate(box.box_date)}
-                  title="قراردادن تاریخ این باکس به‌عنوان تاریخ آزمون"
-                >
-                  تنظیم تاریخ آزمون
-                </button>
-              )}
             </article>
           );
         })}
