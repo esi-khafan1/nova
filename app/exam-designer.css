@@ -42,8 +42,6 @@
 .exam-archive-box{margin-block:32px;padding:24px;background:#f4f8ff;border:1px solid #ccddf3;border-radius:16px}
 .exam-archive-box h3{font-size:20px;color:#123b63;margin:0 0 12px}
 .exam-archive-box>p{font-size:14px;line-height:2;color:#496582;margin:0}
-.portal-card-title:has(>.exam-title-side){flex-wrap:wrap;align-items:center;gap:16px}
-.exam-title-side{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .exam-archive-jump{white-space:nowrap}
 .exam-archive-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-block:16px}
 .exam-archive-error{margin:0 0 12px;color:#ac2424;font-size:14px}
@@ -59,4 +57,7 @@
 .search-combobox-list li.is-active,.search-combobox-list li:hover{background:#eef6ff}
 .search-combobox-list li[aria-selected=true]{color:#145bab;font-weight:700}
 .search-combobox-empty{color:#496582;cursor:default}
-@media(max-width:700px){.designer-exam-filters,.exam-archive-fields{grid-template-columns:1fr}.exam-title-side{width:100%}}
+@media(max-width:700px){.designer-exam-filters,.exam-archive-fields{grid-template-columns:1fr}}
+.exam-booklets-heading>div:has(>.exam-booklets-title-row){width:100%}
+.exam-booklets-title-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.exam-booklets-title-row h3{margin:0}
