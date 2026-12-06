@@ -1,6 +1,6 @@
 "use client";
 
-import { defaultCourseOffers, type CourseOffers } from "@/lib/course-offers";
+import { defaultCourseOffers, offersForField, type CourseOffers } from "@/lib/course-offers";
 import { CoursePrice } from "./course-price";
 import Image from "next/image";
 import Link from "next/link";
@@ -13,13 +13,16 @@ export function CourseCards({
   grade,
   field,
   returnTo = "catalog",
-  offers = defaultCourseOffers,
+  offers: allOffers = defaultCourseOffers,
+  closedFields,
 }: {
   grade: number;
   field: string | null;
   returnTo?: "catalog" | "landing";
   offers?: CourseOffers | null;
+  closedFields?: readonly string[];
 }) {
+  const offers = offersForField(allOffers, closedFields, field);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointerId: number; startX: number; lastX: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);

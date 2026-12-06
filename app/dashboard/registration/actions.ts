@@ -27,6 +27,9 @@ export async function submitRegistration(_state: { error?: string; success?: str
   const {data: enrollmentOpen, error: statusError} = await supabase.rpc("course_enrollment_open");
   if (statusError || typeof enrollmentOpen !== "boolean") return { error: "وضعیت دوره‌ها دریافت نشد؛ دوباره تلاش کن." };
   if (!enrollmentOpen) return { error: "ظرفیت دوره‌ها تکمیل شده است؛ ثبت‌نام، رزرو و ارسال فیش فعلاً امکان‌پذیر نیست. لطفاً وجهی واریز نکن." };
+  const {data: closedFields, error: closedError} = await supabase.rpc("closed_course_fields");
+  if (closedError || !Array.isArray(closedFields)) return { error: "وضعیت دوره‌ها دریافت نشد؛ دوباره تلاش کن." };
+  if (values.study_field && closedFields.includes(values.study_field)) return { error: "ظرفیت دوره‌های این رشته تکمیل شده است؛ ثبت‌نام و ارسال فیش فعلاً امکان‌پذیر نیست. لطفاً وجهی واریز نکن." };
   const selection = parseCourseSelection({ grade: text("grade"), field: text("study_field"), course: text("course"), months: text("months") });
   const { data: previous, error: readError } = await supabase.from("student_registrations").select("receipt_path,receipt_name,course_type,course_duration_months").eq("student_id",profile.id).maybeSingle();
   if (readError) return { error: "اطلاعات قبلی دریافت نشد؛ دوباره تلاش کن." };

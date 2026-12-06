@@ -15,3 +15,13 @@ export const defaultCourseOffers: CourseOffers = ([9,10,11,12] as const).flatMap
 export function findCourseOffer(offers: CourseOffers, grade: number, plan: string) {
   return offers.find(offer=>offer.grade===grade && offer.plan===plan);
 }
+
+/** Fields whose new registration is closed (from the DB; empty for renewing students). */
+export function courseFieldClosed(closedFields: readonly string[] | null | undefined, field: string | null | undefined) {
+  return Boolean(field && closedFields?.includes(field));
+}
+/** Show a closed field's courses as «تکمیل ظرفیت» without touching the shared sale status. */
+export function offersForField(offers: CourseOffers | null, closedFields: readonly string[] | null | undefined, field: string | null | undefined): CourseOffers | null {
+  if (!offers || !courseFieldClosed(closedFields, field)) return offers;
+  return offers.map(offer => ({...offer, reservation:false, sold_out:true}));
+}

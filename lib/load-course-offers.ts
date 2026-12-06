@@ -13,3 +13,12 @@ export const loadCourseOffers = cache(async (): Promise<CourseOffers | null> => 
     return offers;
   } catch { return null; }
 });
+
+export const loadClosedCourseFields = cache(async (): Promise<string[]> => {
+  try {
+    const supabase = await createClient();
+    const {data,error} = await supabase.rpc("closed_course_fields");
+    if (error || !Array.isArray(data)) return [];
+    return data.filter((field): field is string => typeof field === "string");
+  } catch { return []; }
+});

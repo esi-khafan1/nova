@@ -1,4 +1,5 @@
-import { loadCourseOffers } from "@/lib/load-course-offers";
+import { loadClosedCourseFields, loadCourseOffers } from "@/lib/load-course-offers";
+import { offersForField } from "@/lib/course-offers";
 import { CoursePrice } from "@/components/registration/course-price";
 import { RenewalNotice } from "@/components/registration/renewal-notice";
 import type { Metadata } from "next";
@@ -37,7 +38,8 @@ export default async function CourseDetailsPage({ params, searchParams }: PagePr
   if (!course) notFound();
 
   const { selection, plan } = course;
-  const offers = await loadCourseOffers();
+  const [rawOffers, closedFields] = await Promise.all([loadCourseOffers(), loadClosedCourseFields()]);
+  const offers = offersForField(rawOffers, closedFields, selection.field);
   const query = await searchParams;
   const gradeLabel = selection.grade.toLocaleString("fa-IR");
   const fieldLabel = selection.field ? studyFieldLabels[selection.field] : null;

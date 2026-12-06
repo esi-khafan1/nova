@@ -1,4 +1,5 @@
-import { loadCourseOffers } from "@/lib/load-course-offers";
+import { loadClosedCourseFields, loadCourseOffers } from "@/lib/load-course-offers";
+import { offersForField } from "@/lib/course-offers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,7 +33,8 @@ export default async function CourseCatalogPage({
     </main>
   );
 
-  const offers = await loadCourseOffers();
+  const [rawOffers, closedFields] = await Promise.all([loadCourseOffers(), loadClosedCourseFields()]);
+  const offers = offersForField(rawOffers, closedFields, context.field);
   const gradeLabel = context.grade.toLocaleString("fa-IR");
   const fieldLabel = context.field ? studyFieldLabels[context.field] : null;
   const courseCount = availableCoursePlans.length * courseDurations.length;

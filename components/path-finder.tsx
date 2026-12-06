@@ -71,10 +71,12 @@ export function PathFinder({
   design = "sky",
   initialContext = null,
   offers = defaultCourseOffers,
+  closedFields,
 }: {
   design?: PathFinderDesign;
   initialContext?: CourseContext | null;
   offers?: CourseOffers | null;
+  closedFields?: readonly string[];
 }) {
   const [step, setStep] = useState<Step>(initialContext ? "result" : "intro");
   const [grade, setGrade] = useState<CourseContext["grade"] | null>(initialContext?.grade ?? null);
@@ -195,7 +197,7 @@ export function PathFinder({
                 )}
                 {step === "result" && grade !== null && (grade === 9 || field) && (
                   <div className="nova-path-result">
-                    <CourseCards grade={grade} field={field} returnTo="landing" offers={offers} />
+                    <CourseCards grade={grade} field={field} returnTo="landing" offers={offers} closedFields={closedFields} />
                   </div>
                 )}
                 {step === "result" ? (

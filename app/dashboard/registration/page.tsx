@@ -1,4 +1,5 @@
-import { loadCourseOffers } from "@/lib/load-course-offers";
+import { loadClosedCourseFields, loadCourseOffers } from "@/lib/load-course-offers";
+import { offersForField } from "@/lib/course-offers";
 import { hasConfirmedContact, verifiedMobileForAccount } from "@/lib/phone-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -34,7 +35,8 @@ export default async function RegistrationPage({ searchParams }: { searchParams:
   const existing = account.registration;
   const saved = existing ? parseCourseSelection({grade:existing.grade,field:existing.study_field,course:existing.course_type,months:existing.course_duration_months}) : null;
   const selection = requested ?? saved;
-  const offers = await loadCourseOffers();
+  const [rawOffers, closedFields] = await Promise.all([loadCourseOffers(), loadClosedCourseFields()]);
+  const offers = offersForField(rawOffers, closedFields, selection ? selection.field : account.values.study_field);
   const reservation = Boolean(selection && offers?.[0].reservation);
   const soldOut = Boolean(offers?.[0].sold_out);
   const legacy = !invalidSelection && !selection && existing?.receipt_name && !existing.course_type;
