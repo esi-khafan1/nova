@@ -71,10 +71,8 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
 
   // Keep server and client hydration identical. Embedded native PDF is not
   // reliable on mobile browsers (especially iOS and Android WebViews).
-  const [viewMode, setViewMode] = useState<"native" | "canvas">("native");
-  useEffect(() => {
-    if (viewOnly || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) setViewMode("canvas");
-  }, [viewOnly]);
+  // Exams always use the continuous web viewer (user decision 2026-12-06).
+  const [viewMode] = useState<"native" | "canvas">("canvas");
 
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -186,7 +184,7 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
       fresh.width = 0;
       if ((err as { name?: string })?.name !== "RenderingCancelledException") {
         console.error("PDF page render error:", err);
-        setError(viewOnly ? `نمایش صفحهٔ ${toPersianDigits(e.num)} انجام نشد.` : `نمایش صفحهٔ ${toPersianDigits(e.num)} انجام نشد. نمای مرورگر یا دریافت فایل را امتحان کن.`);
+        setError(viewOnly ? `نمایش صفحهٔ ${toPersianDigits(e.num)} انجام نشد.` : `نمایش صفحهٔ ${toPersianDigits(e.num)} انجام نشد. دریافت فایل را امتحان کن.`);
       }
     } finally {
       if (e.task === task) e.task = null;
@@ -608,31 +606,6 @@ export function PdfViewer({ url, title, className = "", viewOnly = false }: PdfV
     >
       {/* Viewer Toolbar */}
       <div className="exam-pdf-toolbar">
-        {/* View Mode Switcher (Native vs Canvas) */}
-        {!viewOnly && <div className="exam-pdf-tools-cluster">
-          <div className="exam-pdf-view-switch" role="group" aria-label="حالت نمایش دفترچه">
-            <button
-              type="button"
-              className={`exam-pdf-view-switch-btn ${viewMode === "native" ? "is-active" : ""}`}
-              onClick={() => setViewMode("native")}
-              title="نمایش با موتور اصلی مرورگر (کیفیت اصلی و بدون به‌هم‌ریختگی)"
-            >
-              🗔 نمای مرورگر (اصلی)
-            </button>
-            <button
-              type="button"
-              className={`exam-pdf-view-switch-btn ${viewMode === "canvas" ? "is-active" : ""}`}
-              onClick={() => {
-                setViewMode("canvas");
-
-              }}
-              title="نمایش اسکرول متوالی وب"
-            >
-              📜 نمای متوالی وب
-            </button>
-          </div>
-        </div>}
-
         {/* Page Nav (Only in Canvas Mode) */}
         {viewMode === "canvas" && (
           <div className="exam-pdf-tools-cluster">
