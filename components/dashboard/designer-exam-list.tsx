@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { SearchCombobox } from "@/components/dashboard/search-combobox";
 
 export type DesignerExamTag = { subject: string | null; chapter: string | null };
-export type DesignerExamRow = { id: string; title: string; status: string; statusLabel: string; schedule: string; duration: number; subjects: string[]; description: string | null; tags: DesignerExamTag[] };
+export type DesignerExamRow = { id: string; title: string; status: string; statusLabel: string; schedule: string; duration: number; subjects: string[]; description: string | null; archiveNote?: string | null; level?: string | null; topics?: string[]; tags: DesignerExamTag[] };
 
 const normalize = (value: string) => value
   .replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u200c\u064b-\u065f]/g, "")
@@ -18,24 +18,33 @@ export function DesignerExamList({ exams, onPick, pickingId }: { exams: Designer
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   const [chapter, setChapter] = useState("");
+  const [level, setLevel] = useState("");
+  const [topic, setTopic] = useState("");
   const [page, setPage] = useState(0);
-  const indexed = useMemo(() => exams.map(exam => ({ exam, text: normalize([exam.title, exam.description ?? "", ...exam.subjects, ...exam.tags.flatMap(t => [t.subject ?? "", t.chapter ?? ""])].join(" ")) })), [exams]);
+  const indexed = useMemo(() => exams.map(exam => ({ exam, text: normalize([exam.title, exam.archiveNote || exam.description || "", exam.level ?? "", ...(exam.topics ?? []), ...exam.subjects, ...exam.tags.flatMap(t => [t.subject ?? "", t.chapter ?? ""])].join(" ")) })), [exams]);
   const subjectOptions = useMemo(() => sortFa([...new Set(exams.flatMap(e => e.tags.map(t => t.subject).filter((v): v is string => Boolean(v))))]), [exams]);
   const chapterOptions = useMemo(() => sortFa([...new Set(exams.flatMap(e => e.tags.filter(t => !subject || t.subject === subject).map(t => t.chapter).filter((v): v is string => Boolean(v))))]), [exams, subject]);
+  const levelOptions = useMemo(() => ["آسان", "متوسط", "سخت"].filter(l => exams.some(e => e.level === l)), [exams]);
+  const topicOptions = useMemo(() => sortFa([...new Set(exams.filter(e => (!subject || e.tags.some(t => t.subject === subject)) && (!chapter || e.tags.some(t => t.chapter === chapter))).flatMap(e => e.topics ?? []))]), [exams, subject, chapter]);
   const words = normalize(query).split(" ").filter(Boolean);
   const matches = indexed.filter(row =>
     (!subject || row.exam.tags.some(t => t.subject === subject)) &&
     (!chapter || row.exam.tags.some(t => t.chapter === chapter && (!subject || t.subject === subject))) &&
+    (!level || row.exam.level === level) &&
+    (!topic || (row.exam.topics ?? []).includes(topic)) &&
     words.every(word => row.text.includes(word))).map(row => row.exam);
-  const filtering = words.length > 0 || Boolean(subject) || Boolean(chapter);
+  const filtering = words.length > 0 || Boolean(subject) || Boolean(chapter) || Boolean(level) || Boolean(topic);
+  const hasExtra = levelOptions.length > 0 || topicOptions.length > 0 || Boolean(level) || Boolean(topic);
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const current = Math.min(page, pageCount - 1);
   const visible = matches.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
   return <>
-    <div className="designer-exam-filters">
+    <div className={`designer-exam-filters${hasExtra ? " has-extra" : ""}`}>
       <label className="designer-exam-search">جست‌وجو در آزمون‌ها<input type="search" value={query} maxLength={100} onChange={event => { setQuery(event.target.value); setPage(0); }} placeholder="درس، فصل یا توضیحات، مثلاً زیست‌شناسی" /></label>
-      <SearchCombobox label="درس" value={subject} options={subjectOptions} emptyLabel="همهٔ درس‌ها" onChange={value => { setSubject(value); setChapter(""); setPage(0); }} />
-      <SearchCombobox label="فصل" value={chapter} options={chapterOptions} emptyLabel="همهٔ فصل‌ها" onChange={value => { setChapter(value); setPage(0); }} />
+      <SearchCombobox label="درس" value={subject} options={subjectOptions} emptyLabel="همهٔ درس‌ها" onChange={value => { setSubject(value); setChapter(""); setTopic(""); setPage(0); }} />
+      <SearchCombobox label="فصل" value={chapter} options={chapterOptions} emptyLabel="همهٔ فصل‌ها" onChange={value => { setChapter(value); setTopic(""); setPage(0); }} />
+      {hasExtra && <SearchCombobox label="سطح" value={level} options={levelOptions} emptyLabel="همهٔ سطح‌ها" onChange={value => { setLevel(value); setPage(0); }} />}
+      {hasExtra && <SearchCombobox label="زیرمبحث" value={topic} options={topicOptions} emptyLabel="همهٔ زیرمبحث‌ها" onChange={value => { setTopic(value); setPage(0); }} />}
     </div>
     {filtering && <p aria-live="polite">{matches.length.toLocaleString("fa-IR")} آزمون پیدا شد</p>}
     {visible.length ? <div className="exam-list">{visible.map(e => {
@@ -43,7 +52,8 @@ export function DesignerExamList({ exams, onPick, pickingId }: { exams: Designer
       return <article key={e.id}><div>
         <h3>{pairs.length > 0 ? pairs.join("، ") : e.subjects.length > 0 ? e.subjects.join("، ") : e.title}</h3>
         <p>{e.statusLabel}{e.status === "archived" ? "" : ` · ${e.schedule}`} · {e.duration.toLocaleString("fa-IR")} دقیقه</p>
-        {e.description && <p>توضیحات: {e.description}</p>}
+        {(e.level || (e.topics ?? []).length > 0) && <p>{[e.level ? `سطح: ${e.level}` : "", (e.topics ?? []).length ? `زیرمبحث: ${(e.topics ?? []).join("، ")}` : ""].filter(Boolean).join(" · ")}</p>}
+        {(e.archiveNote || e.description) && <p>توضیحات: {e.archiveNote || e.description}</p>}
       </div><div className="exam-actions">
         <Link className="button secondary" href={`/dashboard/exam_designer/${e.id}`}>{e.status === "archived" ? "ویرایش آزمون" : "مدیریت آزمون و دانش‌آموزها"}</Link>
         {onPick

@@ -61,3 +61,19 @@
 .exam-booklets-heading>div:has(>.exam-booklets-title-row){width:100%}
 .exam-booklets-title-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .exam-booklets-title-row h3{margin:0}
+.exam-archive-fields select{width:100%;box-sizing:border-box;min-height:48px;padding:10px 12px;border:1px solid #bfd8f2;border-radius:10px;background:#fff;color:#123b63;font:inherit;font-size:14px}
+.exam-archive-fields>label{display:grid;gap:10px;font-size:14px;color:#123b63;font-weight:600}
+.exam-archive-topics{border:0;padding:0;margin:0 0 16px;min-width:0}
+.exam-archive-topics legend{font-size:14px;font-weight:600;color:#123b63;margin-bottom:10px;padding:0}
+.exam-archive-topics p{font-size:13px;color:#496582;margin:0 0 10px}
+.exam-archive-topic-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.exam-archive-topic-list label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #bfd8f2;border-radius:999px;background:#fff;color:#123b63;font-size:13px;cursor:pointer}
+.exam-archive-topic-list label.is-selected{background:#e3efff;border-color:#176bce}
+.exam-archive-topic-list input{accent-color:#176bce;margin:0}
+.exam-archive-topic-add{display:flex;gap:8px}
+.exam-archive-topic-add input{flex:1;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #bfd8f2;border-radius:10px;background:#fff;color:#123b63;font:inherit;font-size:14px}
+.exam-archive-note{display:grid;gap:10px;font-size:14px;color:#123b63;font-weight:600;margin-bottom:16px}
+.exam-archive-note textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #bfd8f2;border-radius:10px;background:#fff;color:#123b63;font:inherit;font-size:14px}
+.designer-exam-filters.has-extra{grid-template-columns:2fr 1fr 1fr 1fr 1fr}
+@media(max-width:1000px){.designer-exam-filters.has-extra{grid-template-columns:1fr 1fr}.designer-exam-filters.has-extra .designer-exam-search{grid-column:1/-1}}
+@media(max-width:700px){.designer-exam-filters.has-extra{grid-template-columns:1fr}}

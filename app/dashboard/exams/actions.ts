@@ -23,6 +23,67 @@ type RawBooklet = {
   keyAnswers?: Record<string, number>;
 };
 
+const archiveLevelValues = ["آسان", "متوسط", "سخت"];
+/** Level, subtopics and designer-only note of an archived exam, or null when invalid. */
+function parseArchiveExtra(formData: FormData) {
+  const level = clean(formData.get("archive_level"), 20);
+  const note = clean(formData.get("archive_note"), 3001);
+  let topics: unknown = [];
+  try { topics = JSON.parse(String(formData.get("archive_topics") || "[]")); } catch { return null; }
+  if (!Array.isArray(topics) || topics.length > 40 || topics.some(t => typeof t !== "string" || !t.trim() || t.trim().length > 120)) return null;
+  if (level && !archiveLevelValues.includes(level)) return null;
+  if (note.length > 3000) return null;
+  return { level: level || null, topics: [...new Set((topics as string[]).map(t => t.replace(/\s+/g, " ").trim()))], note: note || null };
+}
+
+/** Subtopic names of one chapter for the archive picker. */
+export async function loadArchiveTopics(subject: string, chapter: string): Promise<string[]> {
+  const { supabase } = await requireProfile(["exam_designer"]);
+  const s = String(subject ?? "").trim().slice(0, 120), c = String(chapter ?? "").trim().slice(0, 160);
+  if (!s || !c) return [];
+  const { data, error } = await supabase.rpc("designer_archive_topics", { target_subject: s, target_chapter: c });
+  if (error || !Array.isArray(data)) return [];
+  return (data as { title: string }[]).map(row => row.title).filter(Boolean);
+}
+
+/** Save a copy of an existing exam (PDFs, keys, explanations) to the archive; the exam itself is untouched. */
+export async function archiveExistingExam(formData: FormData) {
+  const { supabase } = await requireProfile(["exam_designer"]);
+  const examId = clean(formData.get("source_exam_id"), 50);
+  if (!uuidPattern.test(examId)) redirect("/dashboard/exam_designer?error=metadata");
+  const back = `/dashboard/exam_designer/${examId}`;
+  const subject = clean(formData.get("archive_subject"), 120);
+  const chapter = clean(formData.get("archive_chapter"), 160);
+  const extra = parseArchiveExtra(formData);
+  if (!extra) redirect(`${back}?error=metadata#exam-archive-copy`);
+  if (!subject) redirect(`${back}?error=archive_subject#exam-archive-copy`);
+  const [{ data: source }, { data: payload, error: payloadError }] = await Promise.all([
+    supabase.from("exams").select("id,title,description,exam_field,status").eq("id", examId).maybeSingle(),
+    supabase.rpc("designer_exam_details", { target_exam_id: examId }),
+  ]);
+  if (!source || payloadError || !payload || source.status === "archived") redirect(`${back}?error=save_failed#exam-archive-copy`);
+  type Row = { title: string; pdf_url: string | null; explanation_pdf_url: string | null; question_count: number; duration_minutes: number; key_answers: Record<string, number> | null };
+  const booklets: RawBooklet[] = (Array.isArray(payload.booklets) ? payload.booklets as Row[] : []).map(b => ({
+    title: b.title, pdfUrl: b.pdf_url ?? "", explanationPdfUrl: b.explanation_pdf_url ?? "",
+    questionCount: b.question_count, durationMinutes: b.duration_minutes, keyAnswers: b.key_answers ?? {},
+  }));
+  if (!booklets.length || booklets.some(item => !item.pdfUrl || !String(item.pdfUrl).startsWith("https://"))) redirect(`${back}?error=booklet_pdf#exam-archive-copy`);
+  if (!hasCompleteExamKeys(booklets)) redirect(`${back}?error=incomplete_key#exam-archive-copy`);
+  const { data, error } = await supabase.rpc("save_designer_archive", {
+    target_exam_id: null, target_title: source.title, target_description: source.description ?? null,
+    target_booklets: booklets, target_exam_field: source.exam_field ?? null,
+    target_subject: subject, target_chapter: chapter || null,
+    target_level: extra.level, target_topics: extra.topics, target_note: extra.note,
+  });
+  if (error || !data) {
+    const category = error?.message.toLowerCase().includes("archive subject") ? "archive_subject" : error ? examSaveErrorCode(error) : "save_failed";
+    console.error("[nova:archive_existing_exam]", { code: error?.code, category });
+    redirect(`${back}?error=${category}#exam-archive-copy`);
+  }
+  revalidatePath("/dashboard/exam_designer");
+  redirect("/dashboard/exam_designer?saved=archived#exam-archive");
+}
+
 export async function saveExam(formData: FormData) {
   const {supabase} = await requireProfile(["exam_designer"]);
 
@@ -48,6 +109,8 @@ export async function saveExam(formData: FormData) {
     } catch { redirect("/dashboard/exam_designer?error=booklets"); }
     const subject = clean(formData.get("archive_subject"), 120);
     const chapter = clean(formData.get("archive_chapter"), 160);
+    const extra = parseArchiveExtra(formData);
+    if (!extra) redirect("/dashboard/exam_designer?error=metadata");
     if ((examId && !uuidPattern.test(examId)) || title.length < 3 || description.length > 3000 ||
       !["", "mathematics", "experimental_sciences", "humanities", "arts", "foreign_languages"].includes(examField))
       redirect("/dashboard/exam_designer?error=metadata");
@@ -59,6 +122,7 @@ export async function saveExam(formData: FormData) {
       target_exam_id: examId || null, target_title: title, target_description: description || null,
       target_booklets: archiveBooklets, target_exam_field: examField || null,
       target_subject: subject, target_chapter: chapter || null,
+      target_level: extra.level, target_topics: extra.topics, target_note: extra.note,
     });
     if (error) {
       const category = error.message.toLowerCase().includes("archive subject") ? "archive_subject" : examSaveErrorCode(error);

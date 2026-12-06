@@ -9,3 +9,6 @@ export const archiveSubjects: string[] = [...new Set(books.map(book => book.subj
 export function archiveChapters(subject: string): string[] {
   return [...new Set(books.filter(book => book.subject === subject).flatMap(book => book.chapters))];
 }
+
+/** Optional difficulty of an archived exam. */
+export const archiveLevels = ["آسان", "متوسط", "سخت"] as const;

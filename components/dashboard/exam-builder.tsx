@@ -20,10 +20,11 @@ import { toPersianDigits } from "@/lib/persian-date";
 import { studyFieldLabels, type StudyField } from "@/lib/study-catalog";
 import { SearchCombobox } from "@/components/dashboard/search-combobox";
 import { archiveChapters, archiveSubjects } from "@/lib/exam-archive-catalog";
+import { ArchiveExtraFields } from "@/components/dashboard/archive-extra-fields";
 
 type BookletItem = { id: string; title: string; pdfUrl: string; explanationPdfUrl: string; questionCount: number; durationMinutes: number; keyAnswers: Record<string, number> };
 
-export type ExamBuilderInitial = {id:string;title:string;description:string|null;examField:StudyField|"";booklets:BookletItem[];students:ExamStudent[];scheduledDate:string;scheduledTime:string;windowEndTime:string|null;boxIds?:string[];status?:string;archiveSubject?:string|null;archiveChapter?:string|null};
+export type ExamBuilderInitial = {id:string;title:string;description:string|null;examField:StudyField|"";booklets:BookletItem[];students:ExamStudent[];scheduledDate:string;scheduledTime:string;windowEndTime:string|null;boxIds?:string[];status?:string;archiveSubject?:string|null;archiveChapter?:string|null;archiveLevel?:string|null;archiveTopics?:string[]|null;archiveNote?:string|null};
 /** An archived exam picked while the form is open: only its content is loaded; students, boxes and times stay. */
 export type ExamBuilderLoaded = { nonce: number; title: string; description: string | null; examField: StudyField | ""; booklets: BookletItem[]; takenStudentIds: string[] };
 export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],copiedFrom,loaded,archiveHref}:{initial?:ExamBuilderInitial;boxes?:ExamBox[];initialBoxId?:string;takenStudentIds?:string[];copiedFrom?:string;loaded?:ExamBuilderLoaded;archiveHref?:string}) {
@@ -206,6 +207,7 @@ export function ExamBuilder({initial,boxes=[],initialBoxId,takenStudentIds=[],co
         <SearchCombobox label="درس" name="archive_subject" value={archiveSubject} options={archiveSubjectOptions} onChange={value => { setArchiveSubject(value); if (value !== archiveSubject) setArchiveChapter(""); }} placeholder="جست‌وجو و انتخاب درس" />
         <SearchCombobox label="فصل (اختیاری)" name="archive_chapter" value={archiveChapter} options={archiveChapterOptions} onChange={setArchiveChapter} placeholder={archiveSubject ? "جست‌وجو و انتخاب فصل" : "اول درس را انتخاب کن"} emptyLabel="بدون فصل" disabled={!archiveSubject} />
       </div>
+      <ArchiveExtraFields subject={archiveSubject} chapter={archiveChapter} initialLevel={initial?.archiveLevel} initialTopics={initial?.archiveTopics} initialNote={initial?.archiveNote} />
       {archiveAttempted && !canArchive && <p className="exam-archive-error" role="alert">{!archiveSubject.trim() ? "درس آزمون را انتخاب کن." : !readiness.allBookletsHavePdf ? "PDF همهٔ دفترچه‌ها باید بارگذاری شود." : !allKeysComplete ? "کلید همهٔ سؤال‌ها باید مشخص شود." : "زمان دفترچه‌ها معتبر نیست."}</p>}
       <button className="button secondary" name="status" value="archived">{isArchive ? "ذخیرهٔ تغییرات" : "ذخیره در بایگانی"}</button>
     </section>}
