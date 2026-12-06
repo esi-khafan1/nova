@@ -52,7 +52,10 @@ export function DesignerExamList({ exams, onPick, pickingId }: { exams: Designer
       return <article key={e.id}><div>
         <h3>{pairs.length > 0 ? pairs.join("، ") : e.subjects.length > 0 ? e.subjects.join("، ") : e.title}</h3>
         <p>{e.statusLabel}{e.status === "archived" ? "" : ` · ${e.schedule}`} · {e.duration.toLocaleString("fa-IR")} دقیقه</p>
-        {(e.level || (e.topics ?? []).length > 0) && <p>{[e.level ? `سطح: ${e.level}` : "", (e.topics ?? []).length ? `زیرمبحث: ${(e.topics ?? []).join("، ")}` : ""].filter(Boolean).join(" · ")}</p>}
+        {(e.level || (e.topics ?? []).length > 0) && <div className="designer-exam-meta">
+          {e.level && <div><span className="designer-exam-meta-label">سطح سؤال</span><span className="designer-exam-chip is-level">{e.level}</span></div>}
+          {(e.topics ?? []).length > 0 && <div><span className="designer-exam-meta-label">زیرمبحث‌ها</span>{(e.topics ?? []).map(t => <span key={t} className="designer-exam-chip">{t}</span>)}</div>}
+        </div>}
         {(e.archiveNote || e.description) && <p>توضیحات: {e.archiveNote || e.description}</p>}
       </div><div className="exam-actions">
         <Link className="button secondary" href={`/dashboard/exam_designer/${e.id}`}>{e.status === "archived" ? "ویرایش آزمون" : "مدیریت آزمون و دانش‌آموزها"}</Link>
