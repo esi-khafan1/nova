@@ -7,7 +7,8 @@ import {RenewalNotice} from '@/components/registration/renewal-notice';
 import {studyFieldLabels} from '@/lib/study-catalog';
 
 type Quote={quote_id:string;base_price:number;discount_percent:number;payable_price:number};
-export function RenewalForm({selection,offers}:{selection:CourseSelection;offers:CourseOffers}){
+export function RenewalForm({selection,offers,studentName,phone}:{selection:CourseSelection;offers:CourseOffers;studentName?:string|null;phone?:string|null}){
+ const telegramText=['سلام، فیش واریزی تمدید دوره:',studentName?`نام: ${studentName}`:'',phone?`شماره: ${phone}`:'',`دوره: ${courseTypeLabel(selection.course)} · ${courseDurationLabel(selection.months)} · پایهٔ ${selection.grade.toLocaleString('fa-IR')}${selection.field?` · ${studyFieldLabels[selection.field]}`:''}`].filter(Boolean).join('\n');
  const [state,action,pending]=useActionState(submitRenewal,{}),[code,setCode]=useState(''),[quote,setQuote]=useState<Quote|null>(null),[error,setError]=useState(''),[checking,setChecking]=useState(false);
  const base=coursePrice(selection,offers),money=(n:number)=>n.toLocaleString('fa-IR');
  if(base===null)return <p role="alert">قیمت دوره در دسترس نیست؛ لطفاً وجهی واریز نکن.</p>;
@@ -24,7 +25,7 @@ export function RenewalForm({selection,offers}:{selection:CourseSelection;offers
    {quote&&<p role="status">تخفیف ۱۵ درصدی اعمال شد. مبلغ تأییدشده برای ارسال فیش تا ۲۴ ساعت معتبر است. <button type="button" onClick={()=>setQuote(null)}>حذف تخفیف</button></p>}
    <p>مبلغ دوره: <strong>{money(quote?.base_price??base)} تومان</strong>{quote&&<> · تخفیف: {money(quote.base_price-quote.payable_price)} تومان</>}</p>
    <p>مبلغ قابل واریز: <strong>{money(quote?.payable_price??base)} تومان</strong></p><p>این مبلغ پس از هماهنگی با نووا به کارت یا شبای زیر واریز شود؛ سپس عکس فیش را ارسال کن.</p>
-   <dl><div><dt>شمارهٔ کارت</dt><dd dir="ltr">6219861870360897</dd></div><div><dt>شمارهٔ شبا</dt><dd dir="ltr">IR300560611828006622585901</dd></div><div><dt>صاحب کارت و حساب</dt><dd>یاسمین شریفی نسب</dd></div></dl>
+   <dl><div><dt>شمارهٔ کارت</dt><dd dir="ltr">6219861870360897</dd></div><div><dt>شمارهٔ شبا</dt><dd dir="ltr">IR300560611828006622585901</dd></div><div><dt>صاحب کارت و حساب</dt><dd>یاسمین شریفی نسب</dd></div></dl><aside className="registration-receipt-alternative" aria-label="روش جایگزین ارسال فیش"><h4>روش جایگزین ارسال فیش</h4><p>فیش واریزی را برای این آیدی نیز می‌توانید ارسال بکنید تا خیال راحت تری داشته باشید</p><a className="button button-secondary" href={`https://t.me/NovaAcademy_Poshtibani?text=${encodeURIComponent(telegramText)}`} target="_blank" rel="noopener noreferrer"><span dir="ltr">@NovaAcademy_Poshtibani</span><span> · ارسال فیش در تلگرام</span></a></aside>
   </section>
   <input type="hidden" name="grade" value={selection.grade}/><input type="hidden" name="field" value={selection.field??''}/><input type="hidden" name="course" value={selection.course}/><input type="hidden" name="months" value={selection.months}/><input type="hidden" name="expected_price" value={base}/><input type="hidden" name="quote_id" value={quote?.quote_id??''}/>
   <label className="registration-upload">عکس فیش تمدید<input name="receipt" type="file" accept="image/jpeg,image/png,image/webp" required/><small>JPG، PNG یا WebP تا ۵ مگابایت؛ فیش خصوصی است.</small></label>
