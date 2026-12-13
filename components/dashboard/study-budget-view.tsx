@@ -73,7 +73,7 @@ export function StudyBudgetView({ budget, today, audience }: { budget: StudyBudg
   const total = monthProgress(rows);
   const name = budgetMonthName(month);
   const isCurrent = month.starts_on <= today && today <= month.ends_on;
-  const canTick = audience === "counselor" && current.viewer === "counselor";
+  const canTick = current.viewer === audience;
   const days = budgetMonthDays(month);
   const elapsed = elapsedBudgetDays(month, today);
   const chart: ChartContext = { month, today, days, ideal: idealBudgetSeries(days.length), todayIndex: isCurrent ? elapsed : null,
@@ -118,7 +118,7 @@ export function StudyBudgetView({ budget, today, audience }: { budget: StudyBudg
     {subjects.length > 0 && <div className="sb-grid">{subjects.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy} chart={chart}/>)}</div>}
     {reviews.length > 0 && <><h3 className="sb-sub">پارت‌های جمع‌بندی {name}</h3><div className="sb-grid">{reviews.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy} chart={chart}/>)}</div></>}
     <p className="sb-note">{canTick
-      ? "ساعت و تست از تیک‌های دانش‌آموز در برنامه‌های هفتگی همین بازه حساب می‌شود. فصل‌ها فقط با علامت شما انجام‌شده حساب می‌شوند."
-      : "ساعت و تست از گزارش‌هایی که در برنامهٔ هفتگی ثبت می‌کنی حساب می‌شود. فصل‌ها را مشاورت بعد از بررسی علامت می‌زند."}</p>
+      ? "ساعت و تست از تیک‌های دانش‌آموز در برنامه‌های هفتگی همین بازه حساب می‌شود. فصل‌ها را هم شما و هم دانش‌آموز می‌توانید تیک بزنید."
+      : "ساعت و تست از گزارش‌هایی که در برنامهٔ هفتگی ثبت می‌کنی حساب می‌شود. هر فصلی را که خواندی یا جمع‌بندی کردی، خودت تیک بزن."}</p>
   </section>;
 }
