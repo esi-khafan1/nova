@@ -117,8 +117,5 @@ export function StudyBudgetView({ budget, today, audience }: { budget: StudyBudg
     {error && <p className="sb-error" role="alert">{error}</p>}
     {subjects.length > 0 && <div className="sb-grid">{subjects.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy} chart={chart}/>)}</div>}
     {reviews.length > 0 && <><h3 className="sb-sub">پارت‌های جمع‌بندی {name}</h3><div className="sb-grid">{reviews.map(e => <EntryCard key={e.id} entry={e} canTick={canTick} onTick={tick} busy={busy} chart={chart}/>)}</div></>}
-    <p className="sb-note">{canTick
-      ? "ساعت و تست از تیک‌های دانش‌آموز در برنامه‌های هفتگی همین بازه حساب می‌شود. فصل‌ها را هم شما و هم دانش‌آموز می‌توانید تیک بزنید."
-      : "ساعت و تست از گزارش‌هایی که در برنامهٔ هفتگی ثبت می‌کنی حساب می‌شود. هر فصلی را که خواندی یا جمع‌بندی کردی، خودت تیک بزن."}</p>
   </section>;
 }
