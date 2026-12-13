@@ -62,6 +62,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
       const where = `بودجهٔ ${budgetMonthName(months[r.month_index])}`;
       if (!r.subject || !chaptersBy.has(r.subject)) return `در ${where} برای یک ردیف درس انتخاب نشده است.`;
       if (r.kind === "review" && !r.title.trim()) return `در ${where} نام پارت جمع‌بندی خالی است.`;
+      if (r.kind === "review") { if (!r.chapters.length) return `در ${where} برای «${r.title.trim()}» فصل‌های جمع‌بندی را انتخاب کن.`; continue; }
       const tests = number(r.tests), hours = number(r.hours);
       if (!Number.isInteger(tests) || tests > 100000) return `در ${where} تعداد تست باید عدد صحیح باشد.`;
       if (Number.isNaN(hours) || hours > 1000) return `در ${where} ساعت مطالعه معتبر نیست.`;
@@ -80,7 +81,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
       entries: [...rows].sort((a, b) => a.month_index - b.month_index).map(r => {
         const { subject, grade } = splitKey(r.subject);
         return { month_index: r.month_index, kind: r.kind, title: r.kind === "review" ? r.title.trim() : null, subject, grade, chapters: r.chapters,
-          done_chapters: r.done_chapters.filter(c => r.chapters.includes(c)), target_tests: number(r.tests), target_minutes: Math.round(number(r.hours) * 60) };
+          done_chapters: r.done_chapters.filter(c => r.chapters.includes(c)), target_tests: r.kind === "review" ? 0 : number(r.tests), target_minutes: r.kind === "review" ? 0 : Math.round(number(r.hours) * 60) };
       }),
     };
     const { data, error } = await createPlannerClient().rpc("study_budget_save", { target_student: studentId, base_budget: baseId, payload });
@@ -110,8 +111,10 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
         {grades.map(g => <optgroup key={g} label={`پایهٔ ${gradeName(g)}`}>{catalog.filter(c => c.grade === g).map(c => <option key={subjectKey(c.subject, c.grade)} value={subjectKey(c.subject, c.grade)}>{budgetSubjectLabel(c.subject, c.grade)}</option>)}</optgroup>)}
       </select></label>
       <div className="sb-wide"><span className="sb-field-label">فصل‌ها</span><ChapterPicker label={`فصل‌های ${label}`} options={options} value={r.chapters} onChange={next => update(r.key, { chapters: next })}/></div>
-      <label>تست تقریبی<input inputMode="numeric" value={r.tests} placeholder="۰" onChange={e => update(r.key, { tests: e.target.value })}/></label>
-      <label>ساعت مطالعه<input inputMode="decimal" value={r.hours} placeholder="۰" onChange={e => update(r.key, { hours: e.target.value })}/></label>
+      {r.kind === "subject" && <>
+        <label>تست تقریبی<input inputMode="numeric" value={r.tests} placeholder="۰" onChange={e => update(r.key, { tests: e.target.value })}/></label>
+        <label>ساعت مطالعه<input inputMode="decimal" value={r.hours} placeholder="۰" onChange={e => update(r.key, { hours: e.target.value })}/></label>
+      </>}
       <button type="button" className="sb-remove" onClick={() => { setMessage({}); setRows(previous => previous.filter(x => x.key !== r.key)); }} aria-label={`حذف ردیف ${label}`}>حذف</button>
     </div>;
   };
@@ -138,6 +141,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
       {monthRows.filter(r => r.kind === "subject").map(renderRow)}
       <button type="button" className="sb-add" onClick={() => add("subject")} disabled={!catalog.length}>+ افزودن درس</button>
       <h4 className="sb-sub">پارت‌های جمع‌بندی</h4>
+      <p className="sb-note">جمع‌بندی ساعت و تست جدا ندارد؛ فقط فصل‌ها تیک می‌خورند. ساعت و تستی که دانش‌آموز برای این فصل‌ها گزارش کند، در ردیف همان درس حساب می‌شود.</p>
       {monthRows.filter(r => r.kind === "review").map(renderRow)}
       <button type="button" className="sb-add" onClick={() => add("review")} disabled={!catalog.length}>+ افزودن پارت جمع‌بندی</button>
     </div>}

@@ -97,12 +97,17 @@ export const budgetMonthRange = (month: BudgetMonth) => `${jalaliDayMonth(month.
 export type EntryProgress = { hours: number | null; tests: number | null; chapters: number | null; overall: number | null; done: number; total: number };
 const ratio = (actual: number, target: number) => target > 0 ? Math.min(1, Math.max(0, actual / target)) : null;
 
-/** Each measure exists only when the counselor set a target for it; overall is their average. */
+/**
+ * Each measure exists only when the counselor set a target for it; overall is their average.
+ * Review parts (پارت جمع‌بندی) are chapter ticks only: their study time and tests
+ * already count in the subject's own row, so any old hours/tests target on them is ignored.
+ */
 export function entryProgress(entry: BudgetEntry): EntryProgress {
   const chapters = [...new Set(entry.chapters)];
   const done = chapters.filter(chapter => entry.done_chapters.includes(chapter)).length;
-  const hours = ratio(entry.actual_minutes, entry.target_minutes);
-  const tests = ratio(entry.actual_tests, entry.target_tests);
+  const review = entry.kind === "review";
+  const hours = review ? null : ratio(entry.actual_minutes, entry.target_minutes);
+  const tests = review ? null : ratio(entry.actual_tests, entry.target_tests);
   const chapterRatio = chapters.length ? done / chapters.length : null;
   const present = [hours, tests, chapterRatio].filter((value): value is number => value !== null);
   return { hours, tests, chapters: chapterRatio, overall: present.length ? present.reduce((a, b) => a + b, 0) / present.length : null, done, total: chapters.length };
@@ -114,8 +119,8 @@ export function monthProgress(entries: BudgetEntry[]) {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
 
-export const hasBudgetTargets = (entry: Pick<BudgetEntry, "chapters" | "target_tests" | "target_minutes">) =>
-  entry.chapters.length > 0 || entry.target_tests > 0 || entry.target_minutes > 0;
+export const hasBudgetTargets = (entry: Pick<BudgetEntry, "kind" | "chapters" | "target_tests" | "target_minutes">) =>
+  entry.chapters.length > 0 || (entry.kind !== "review" && (entry.target_tests > 0 || entry.target_minutes > 0));
 
 /** Months that have at least one row with a target, in order. Empty months are not shown. */
 export function visibleBudgetMonths(budget: StudyBudget | null | undefined) {
@@ -185,7 +190,7 @@ export function entrySeries(entry: BudgetEntry, month: BudgetMonth, today: strin
   const elapsed = elapsedBudgetDays(month, today);
   const points = [...(entry.daily ?? [])].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
   const build = (pick: (p: BudgetDailyPoint) => number, target: number, total: number) => {
-    if (target <= 0 || elapsed === 0) return null;
+    if (entry.kind === "review" || target <= 0 || elapsed === 0) return null;
     const values = [0]; let cumulative = 0; let next = 0;
     for (let k = 0; k < elapsed; k += 1) {
       while (next < points.length && points[next].day <= days[k]) { cumulative = pick(points[next]); next += 1; }
