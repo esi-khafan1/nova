@@ -1,0 +1,66 @@
+# AGENTS.md — context for AI coding agents working on Nova
+
+Read this file before changing anything. It is the shared context for every AI tool (Claude, Codex, Cursor, Copilot, Gemini, …) working on this repo. Keep it current: when you change something it describes, update it in the same commit.
+
+## 1. What Nova is
+
+Nova (نووا, https://nova-academy.ir) is a Persian (RTL) educational-counselling platform for Iranian high-school students (grades 9–12, Konkur prep). Counselors write weekly study plans, students tick activities and report minutes/tests, admins handle registration, payment receipts, renewals and counselor assignment. There are also exams, biology notes for sale (جزوه), a magazine/news/podcasts, and support chat.
+
+Roles (`public.app_role`): `student`, `counselor`, `admin`, `content_manager`, `exam_designer`, `support_agent` (+ a super-admin flag). Each role has its dashboard under `app/dashboard/<role>`.
+
+## 2. Hard rules (non-negotiable)
+
+1. **Branch:** the deployed branch is `arena/9639a778-nova`. Work only there (or on a feature branch merged into it). **Never push to or touch `main`** — it is stale since 2026-10-20 and is not deployed.
+2. **Never delete data** from the production database (rows or storage files). Not even "cleanup". If something must go, archive/flag it, or leave it to the owner to do by hand. Schema changes must not drop data.
+3. **No production DB change or push without the owner's explicit yes.** Write a migration **and a rollback file** for every DB change, test it inside `BEGIN … ROLLBACK` first, then apply.
+4. **Audit before you change.** The owner dislikes trial-and-error on production. Read the live function/table definition first (see `supabase/schema/live_schema.sql`), understand all callers, then make one correct change.
+5. **Never weaken security:** new functions in `public` must `revoke all … from public, anon` and grant only to `authenticated` unless they are truly public. RLS stays on for every table. No service-role key in the app.
+6. UI copy is Persian; talk to the owner in Persian. Don't rename people, courses or subjects.
+
+## 3. Stack and layout
+
+- Next.js 15 (App Router), React 19, TypeScript, plain CSS files (`app/*.css`, some CSS modules). Font: Estedad.
+- Supabase (Postgres + Auth + Storage), via `@supabase/ssr`. Phone OTP login (SMS via Melipayamak through an auth hook) and email login.
+- ImageKit for images. pdf.js 3.11 for PDF viewing (`scripts/setup-pdfjs.cjs` runs before dev/build).
+- `middleware.ts` refreshes the Supabase session and handles return paths (cookie `nova_course_return`).
+- `app/` routes, `components/` UI (`components/dashboard/*` for panels), `lib/` logic and data loaders (`lib/load-*.ts`), `docs/` feature notes (older, partly outdated), `tests/` (node test runner, `.test.cjs/.ts`, DOM and browser tests), `supabase/migrations/` (historical), `supabase/schema/live_schema.sql` (current truth).
+
+## 4. Database
+
+- Production project: Supabase, region eu-central-1 (Frankfurt). Moved from Tokyo on 2026-11-27.
+- **`supabase/migrations/` is NOT complete.** Since late Nov 2026 many changes were applied directly to production. `supabase/schema/live_schema.sql` is a structure-only snapshot (tables, constraints, indexes, all functions, triggers, RLS policies, grants, storage buckets) generated from the live DB on 2026-12-13. Use it as the source of truth; regenerate it after DB changes. It contains no data.
+- Pattern: tables mostly live in schema `private` (not exposed by PostgREST). The app talks to the DB through `public` RPC functions that are `SECURITY DEFINER`, `set search_path = ''`, and check the caller themselves (`private.current_user_role()`, `auth.uid()`, helpers like `private.counselor_currently_assigned`, `private.study_budget_access`).
+- Optimistic concurrency: many save RPCs take a base version/id and raise SQLSTATE `40001` when stale; the UI shows "refresh" messages for it.
+- Planner calls from the browser go through `app/api/planner/route.ts` (same-origin proxy with the user's session) via `lib/planner-api-client.ts`, which only supports `rpc()`.
+- Dates: stored as ISO Gregorian dates, shown in the Jalali calendar (`lib/persian-date.ts`), Tehran time (`tehranToday()`).
+
+## 5. Main features and where they live
+
+- **Weekly planner** (counselor): `app/dashboard/counselor/plans`, `components/dashboard/planner-*`, `lib/planner-*`. Drafts autosave, publish is atomic; published plans of one student must not overlap in dates (trigger `private.prevent_plan_window_overlap`, error 23P01, message in `lib/planner-overlap-message.ts`). Counselors may edit the past up to 28 days (ticked items and exams locked).
+- **Student panel**: `app/dashboard/student`, ticks activities, reports actual minutes/tests, daily notes.
+- **Annual study budget (بودجه‌بندی سالانه)**: `lib/study-budget.ts`, `components/dashboard/study-budget-*.tsx`, editor at `app/dashboard/counselor/students/[studentId]/budget`. RPCs `study_budget_get/save/remove/set_chapter/catalog`. Months run from the start day to the same Jalali day next month. Subject rows have chapters + target tests + target hours; actual hours/tests come automatically from ticked weekly-plan items of that subject in that month. **Review parts (پارت جمع‌بندی) have no hours/tests** — only chapter ticks; their study time counts in the subject row. Both counselor and student can tick chapters. Saving creates a new revision (old one superseded, never deleted). If there is no budget, nothing is shown.
+- **Registration, receipts, renewals**: `app/dashboard/admin/registrations`, `app/dashboard/registration`, `lib/renewal-status.ts`. After 4 published plans since approval/last renewal the student is asked to renew; admin's review list «نیازمند بررسی ادامه یا توقف خدمات» is the single place to approve renewal receipts. A resume/continue event also closes any pending renewal receipt (trigger on `private.student_service_events`). Some counselors' students are exempt (`private.renewal_exempt_counselors`, per-student overrides).
+- **Biology notes store**: `lib/biology-notes.ts`, `components/biology-*`, content-manager desk at `app/dashboard/content_manager/biology-notes`. Fixed prices for discount tiers in DB.
+- **Exams / exam designer**: `app/dashboard/exam_designer`, `lib/exam-*`.
+- **Editorial** (news, magazine, podcasts): `app/news`, `app/mag`, `app/podcasts`, content manager dashboard.
+
+## 6. Deployment
+
+- Hosted on Runflare (Pishgaman, Tehran datacenter), NextJS service, Node 22. **No auto-deploy:** after pushing, the owner must press Redeploy in Runflare. Always tell them.
+- Domain DNS on Cloudflare (DNS-only A records to Runflare). Hosts outside Iran are unreliable for Iranian ISPs — test reachability from Iran (e.g. check-host.net Iran nodes) before recommending any host change.
+- Env vars (names only): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY`, `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT`, `NODE_ENV=production`. Changing `NEXT_PUBLIC_*` requires a rebuild. Never commit values.
+- `wrangler.jsonc` / `open-next.config.ts` are from an older Cloudflare Workers setup and are not the current deployment.
+
+## 7. Working conventions
+
+- Commit messages: short English imperative ("Study budget: …"). Small focused commits.
+- Run `npx tsc --noEmit -p .` before committing; run related tests with `node scripts/run-tests.cjs` or the single test file.
+- For UI changes, check mobile and desktop and RTL layout. For the PDF viewer, test Chromium, WebKit and Firefox.
+- Persian digits in UI (`persianNumber.format`), Latin digits in stored values.
+- Duplicate-account pattern: some students have an older email account and a newer phone account; data may need to be moved (never deleted).
+
+## 8. Things that are pending / known
+
+- Repo migrations drift from production (see §4).
+- Possible speed work: cache the home page, narrow the middleware matcher (branches `perf/*` exist).
+- `docs/` files predate many changes; prefer code + live schema when they disagree.
