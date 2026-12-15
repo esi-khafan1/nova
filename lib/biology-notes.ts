@@ -13,25 +13,13 @@ export function parseBiologyCatalog(value:unknown,baseUrl:string):BiologyCatalog
  return {items,remaining:Number(raw.remaining)};
 }
 
-/** Shown discount capacity. The real cap (enforced in the DB) stays 50; the page
- * advertises 100 and counts down about two per real purchase, with a small
- * deterministic offset so the number is not always even. It is strictly
- * decreasing, never above 0 when no real slot is left, and at least 1 while
- * one is. */
-export const BIOLOGY_DISPLAY_CAP=100;
-export function displayDiscountRemaining(realRemaining:number):number{
- // Owner's choice (2026-11-30): the DB cap is 47 (43 left then), and the site
- // shows the real number, so 40% closes exactly when it reaches 0.
- return Math.max(0,Math.min(BIOLOGY_DISPLAY_CAP,Math.floor(realRemaining)));
-}
-
 /** Sales copy written by the owner, per note id. Prices here are the owner's
  * announced figures, shown as text; the checkout still computes from the DB. */
 export const BIOLOGY_TELEGRAM_ADMIN="joozvenova";
-export type BiologyNoteCopy={summary:string;original:string;discount40:string;discount60:string};
+export type BiologyNoteCopy={summary:string;price:string};
 export const BIOLOGY_NOTE_COPY:Record<string,BiologyNoteCopy>={
  "ec7daa36-679b-4c22-9ba5-54e309508789":{
   summary:"یه جزوه کامل که شامل نکات و جزئیات شکل‌های کتاب درسی فصل یک دوازدهم هست.",
-  original:"۳۴۹ هزار تومان",discount40:"۱۹۹ هزار تومان",discount60:"۱۳۹ هزار تومان",
+  price:"۳۴۹ هزار تومان",
  },
 };
