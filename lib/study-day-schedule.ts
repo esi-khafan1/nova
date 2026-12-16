@@ -213,7 +213,7 @@ export type TimerSession = {
   id: string; item_id: string | null; label: string; study_day: string; planned_minutes: number;
   started_at: string; paused_at: string | null; paused_seconds: number; ended_at: string | null;
   end_reason: "student" | "auto_overtime" | "auto_pause" | null; studied_seconds: number;
-  paused_by?: "student" | "presence" | null; presence_pauses?: number; presence_away_seconds?: number;
+  paused_by?: "student" | "presence" | null;
 };
 
 export function sessionSeconds(session: TimerSession, nowMs: number): number {

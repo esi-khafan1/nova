@@ -1,12 +1,14 @@
 // Presence detection for the focus timer: pure rules, shared by the UI and tests.
 // The camera and the model run only in the student's browser; nothing is uploaded.
 
-/** Desk empty this long (seconds) pauses the timer. */
-export const AWAY_AFTER_SECONDS = 120;
-/** Seen again this long (seconds) counts as back at the desk. */
-export const BACK_AFTER_SECONDS = 3;
+/** Desk empty this long (seconds) pauses the timer (owner, 2026-12-16). */
+export const AWAY_AFTER_SECONDS = 1.5;
+/** Seen again this long (seconds) resumes it. */
+export const BACK_AFTER_SECONDS = 1.5;
 /** The server accepts at most this much back-dating for a presence pause. */
-export const MAX_AWAY_BACKDATE_SECONDS = 300;
+export const MAX_AWAY_BACKDATE_SECONDS = 10;
+/** How often the camera frame is checked (ms). */
+export const PRESENCE_SAMPLE_MS = 250;
 
 export type PresenceTracker = { absentSince: number | null; presentSince: number | null; away: boolean };
 export const initialTracker = (): PresenceTracker => ({ absentSince: null, presentSince: null, away: false });
@@ -24,7 +26,7 @@ export function observePresence(state: PresenceTracker, seen: boolean, at: numbe
   const absentSince = state.absentSince ?? at;
   const next = { absentSince, presentSince: null, away: state.away };
   if (!state.away && at - absentSince >= AWAY_AFTER_SECONDS * 1000) {
-    const awaySeconds = Math.min(MAX_AWAY_BACKDATE_SECONDS, Math.round((at - absentSince) / 1000));
+    const awaySeconds = Math.min(MAX_AWAY_BACKDATE_SECONDS, Math.ceil((at - absentSince) / 1000));
     return { state: { ...next, away: true }, event: { type: "away", awaySeconds } };
   }
   return { state: next, event: { type: "none" } };

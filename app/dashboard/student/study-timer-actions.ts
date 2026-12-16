@@ -48,7 +48,7 @@ export async function stopStudyTimer(sessionId: string) { return change("study_t
 /** Pause because the camera saw an empty desk; awaySeconds back-dates the pause (server caps it). */
 export async function presencePauseStudyTimer(sessionId: string, awaySeconds: number): Promise<TimerResult<TimerSession>> {
   const { supabase } = await requireProfile(["student"]);
-  if (!uuid.test(sessionId) || !Number.isInteger(awaySeconds) || awaySeconds < 0 || awaySeconds > 300) return { ok: false, error: "invalid" };
+  if (!uuid.test(sessionId) || !Number.isInteger(awaySeconds) || awaySeconds < 0 || awaySeconds > 10) return { ok: false, error: "invalid" };
   const { data, error } = await supabase.rpc("study_timer_presence_pause", { target_session_id: sessionId, away_seconds: awaySeconds });
   return error ? failure(error.code) : { ok: true, data: data as TimerSession };
 }

@@ -3,7 +3,7 @@ import "@/app/study-day.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { togglePlanItemCompletion } from "@/app/dashboard/actions";
 import { loadStudyTimerToday, pauseStudyTimer, presencePauseStudyTimer, resumeStudyTimer, startStudyTimer, stopStudyTimer } from "@/app/dashboard/student/study-timer-actions";
-import { absentSeconds, initialTracker, observePresence } from "@/lib/study-presence";
+import { PRESENCE_SAMPLE_MS, initialTracker, observePresence } from "@/lib/study-presence";
 import {
   DEFAULT_SETTINGS, buildSchedule, formatClock, formatTimer, minutesByItem, overflowOptions, parseClock, sessionSeconds,
   type FixedBlock, type FlexibleTask, type ScheduleEntry, type ScheduleSettings, type TimerSession,
@@ -90,7 +90,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
 
   // Presence detection (opt-in): camera runs only while a focus session is open.
   const [presenceOn, setPresenceOn] = useState(false);
-  const [presence, setPresence] = useState<{ status: PresenceStatus; absent: number }>({ status: "off", absent: 0 });
+  const [presence, setPresence] = useState<{ status: PresenceStatus }>({ status: "off" });
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -102,14 +102,14 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   }
   const activeId = active?.id ?? null;
   useEffect(() => {
-    if (!presenceOn) { setPresence({ status: "off", absent: 0 }); return; }
-    if (!activeId || !videoRef.current) { setPresence({ status: "idle", absent: 0 }); return; }
+    if (!presenceOn) { setPresence({ status: "off" }); return; }
+    if (!activeId || !videoRef.current) { setPresence({ status: "idle" }); return; }
     let cancelled = false;
     let camera: { seen(): boolean; close(): void } | null = null;
     let tick: number | undefined;
     let tracker = initialTracker();
     let sending = false;
-    setPresence({ status: "loading", absent: 0 });
+    setPresence({ status: "loading" });
     import("@/lib/presence-camera").then(({ openPresenceCamera }) => openPresenceCamera(videoRef.current!)).then(opened => {
       if (cancelled) { opened.close(); return; }
       camera = opened;
@@ -117,7 +117,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
         const session = activeRef.current;
         if (!camera || !session || sending) return;
         let seen: boolean;
-        try { seen = camera.seen(); } catch { setPresence({ status: "error", absent: 0 }); window.clearInterval(tick); return; }
+        try { seen = camera.seen(); } catch { setPresence({ status: "error" }); window.clearInterval(tick); return; }
         const now = Date.now();
         const result = observePresence(tracker, seen, now);
         tracker = result.state;
@@ -130,9 +130,9 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
           await resumeStudyTimer(session.id).finally(() => { sending = false; });
           await refresh();
         }
-        setPresence({ status: tracker.away ? "away" : seen ? "present" : "absent", absent: absentSeconds(tracker, now) });
-      }, 1000);
-    }).catch(() => { if (!cancelled) setPresence({ status: "error", absent: 0 }); });
+        setPresence(previous => { const status = tracker.away ? "away" : "present"; return previous.status === status ? previous : { status }; });
+      }, PRESENCE_SAMPLE_MS);
+    }).catch(() => { if (!cancelled) setPresence({ status: "error" }); });
     return () => { cancelled = true; window.clearInterval(tick); camera?.close(); };
   }, [presenceOn, activeId, refresh]);
   const presenceLabel = {
@@ -140,8 +140,8 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     idle: "Presence Detection · On",
     loading: "Starting camera…",
     present: "At desk",
-    absent: `Away? ${formatTimer(presence.absent)}`,
-    away: "Away · timer paused",
+    absent: "At desk",
+    away: "Away",
     error: "Camera unavailable",
   }[presence.status];
 
