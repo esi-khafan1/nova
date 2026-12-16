@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
         { key: "Content-Type", value: "font/woff2" },
         { key: "Cache-Control", value: "public, max-age=86400" },
       ],
+    }, {
+      // Self-hosted presence-detection model + wasm; versioned path, safe to cache long.
+      source: "/mediapipe/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
     }];
   },
   experimental: { serverActions: { bodySizeLimit: "6mb" } },

@@ -1,0 +1,36 @@
+// Presence detection for the focus timer: pure rules, shared by the UI and tests.
+// The camera and the model run only in the student's browser; nothing is uploaded.
+
+/** Desk empty this long (seconds) pauses the timer. */
+export const AWAY_AFTER_SECONDS = 120;
+/** Seen again this long (seconds) counts as back at the desk. */
+export const BACK_AFTER_SECONDS = 3;
+/** The server accepts at most this much back-dating for a presence pause. */
+export const MAX_AWAY_BACKDATE_SECONDS = 300;
+
+export type PresenceTracker = { absentSince: number | null; presentSince: number | null; away: boolean };
+export const initialTracker = (): PresenceTracker => ({ absentSince: null, presentSince: null, away: false });
+
+export type PresenceEvent = { type: "none" } | { type: "away"; awaySeconds: number } | { type: "back" };
+
+/** Feeds one observation (at ms) and says whether the student just left or came back. */
+export function observePresence(state: PresenceTracker, seen: boolean, at: number): { state: PresenceTracker; event: PresenceEvent } {
+  if (seen) {
+    const presentSince = state.presentSince ?? at;
+    if (state.away && at - presentSince >= BACK_AFTER_SECONDS * 1000)
+      return { state: { absentSince: null, presentSince, away: false }, event: { type: "back" } };
+    return { state: { absentSince: state.away ? state.absentSince : null, presentSince, away: state.away }, event: { type: "none" } };
+  }
+  const absentSince = state.absentSince ?? at;
+  const next = { absentSince, presentSince: null, away: state.away };
+  if (!state.away && at - absentSince >= AWAY_AFTER_SECONDS * 1000) {
+    const awaySeconds = Math.min(MAX_AWAY_BACKDATE_SECONDS, Math.round((at - absentSince) / 1000));
+    return { state: { ...next, away: true }, event: { type: "away", awaySeconds } };
+  }
+  return { state: next, event: { type: "none" } };
+}
+
+/** Seconds the desk has been empty so far (0 while present). */
+export function absentSeconds(state: PresenceTracker, at: number): number {
+  return state.absentSince === null ? 0 : Math.max(0, Math.floor((at - state.absentSince) / 1000));
+}

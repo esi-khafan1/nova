@@ -2,7 +2,8 @@
 import "@/app/study-day.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { togglePlanItemCompletion } from "@/app/dashboard/actions";
-import { loadStudyTimerToday, pauseStudyTimer, resumeStudyTimer, startStudyTimer, stopStudyTimer } from "@/app/dashboard/student/study-timer-actions";
+import { loadStudyTimerToday, pauseStudyTimer, presencePauseStudyTimer, resumeStudyTimer, startStudyTimer, stopStudyTimer } from "@/app/dashboard/student/study-timer-actions";
+import { absentSeconds, initialTracker, observePresence } from "@/lib/study-presence";
 import {
   DEFAULT_SETTINGS, buildSchedule, formatClock, formatTimer, minutesByItem, overflowOptions, parseClock, sessionSeconds,
   type FixedBlock, type FlexibleTask, type ScheduleEntry, type ScheduleSettings, type TimerSession,
@@ -15,6 +16,8 @@ const faClock = (minutes: number) => formatClock(minutes).replace(/\d/g, d => "�
 const tones = ["blue", "green", "purple", "teal", "pink", "amber"];
 const BREAK_KEY = "nova-study-break";
 const FREE_LENGTHS = [25, 45, 60, 90];
+const PRESENCE_KEY = "nova-presence-detection";
+type PresenceStatus = "off" | "idle" | "loading" | "present" | "absent" | "away" | "error";
 
 type Routine = { slot: 1 | 2; subject: string; duration: number | null };
 type Saved = { settings: ScheduleSettings; anchor: { day: string; minutes: number } | null };
@@ -84,6 +87,63 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
 
   const active = sessions.find(session => !session.ended_at) ?? null;
   const timerMinutes = useMemo(() => minutesByItem(sessions, serverNow), [sessions, serverNow]);
+
+  // Presence detection (opt-in): camera runs only while a focus session is open.
+  const [presenceOn, setPresenceOn] = useState(false);
+  const [presence, setPresence] = useState<{ status: PresenceStatus; absent: number }>({ status: "off", absent: 0 });
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => { setPresenceOn(localStorage.getItem(PRESENCE_KEY) === "on"); }, []);
+  function togglePresence() {
+    const next = !presenceOn;
+    localStorage.setItem(PRESENCE_KEY, next ? "on" : "off");
+    setPresenceOn(next);
+  }
+  const activeId = active?.id ?? null;
+  useEffect(() => {
+    if (!presenceOn) { setPresence({ status: "off", absent: 0 }); return; }
+    if (!activeId || !videoRef.current) { setPresence({ status: "idle", absent: 0 }); return; }
+    let cancelled = false;
+    let camera: { seen(): boolean; close(): void } | null = null;
+    let tick: number | undefined;
+    let tracker = initialTracker();
+    let sending = false;
+    setPresence({ status: "loading", absent: 0 });
+    import("@/lib/presence-camera").then(({ openPresenceCamera }) => openPresenceCamera(videoRef.current!)).then(opened => {
+      if (cancelled) { opened.close(); return; }
+      camera = opened;
+      tick = window.setInterval(async () => {
+        const session = activeRef.current;
+        if (!camera || !session || sending) return;
+        let seen: boolean;
+        try { seen = camera.seen(); } catch { setPresence({ status: "error", absent: 0 }); window.clearInterval(tick); return; }
+        const now = Date.now();
+        const result = observePresence(tracker, seen, now);
+        tracker = result.state;
+        if (result.event.type === "away" && !session.paused_at) {
+          sending = true;
+          await presencePauseStudyTimer(session.id, result.event.awaySeconds).finally(() => { sending = false; });
+          await refresh();
+        } else if (result.event.type === "back" && session.paused_by === "presence") {
+          sending = true;
+          await resumeStudyTimer(session.id).finally(() => { sending = false; });
+          await refresh();
+        }
+        setPresence({ status: tracker.away ? "away" : seen ? "present" : "absent", absent: absentSeconds(tracker, now) });
+      }, 1000);
+    }).catch(() => { if (!cancelled) setPresence({ status: "error", absent: 0 }); });
+    return () => { cancelled = true; window.clearInterval(tick); camera?.close(); };
+  }, [presenceOn, activeId, refresh]);
+  const presenceLabel = {
+    off: "Presence Detection · Off",
+    idle: "Presence Detection · On",
+    loading: "Starting camera…",
+    present: "At desk",
+    absent: `Away? ${formatTimer(presence.absent)}`,
+    away: "Away · timer paused",
+    error: "Camera unavailable",
+  }[presence.status];
 
   // Auto-stop rules live on the server; ask it once the client sees a limit pass.
   const staleChecked = useRef<string | null>(null);
@@ -201,7 +261,11 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     <div className="sd-grid">
       <div className="sd-focus" dir="ltr" aria-live="polite">
         <header><strong>FOCUS MODE</strong><span dir="rtl">{active ? active.label : breakLeft ? "استراحت" : nextEntry ? nextEntry.label : freeLabel || "تایمر آزاد"}</span></header>
-        <span className="sd-presence">Presence Detection · Coming soon</span>
+        <div className="sd-presence-row">
+          <button type="button" className={`sd-presence is-${presence.status}`} aria-pressed={presenceOn} onClick={togglePresence}><i aria-hidden="true"/>{presenceLabel}</button>
+          {presenceOn && <video ref={videoRef} className={`sd-cam${activeId ? "" : " is-idle"}`} muted playsInline aria-label="Camera preview"/>}
+        </div>
+        {presenceOn && <small className="sd-presence-note">{activeId ? "On-device only. No video is saved or sent." : "Camera starts with your focus session."}</small>}
         <div className="sd-ring">
           <svg viewBox="0 0 240 240" aria-hidden="true">
             <circle cx="120" cy="120" r={R} className="sd-ring-track"/>
@@ -210,7 +274,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
           </svg>
           <div className="sd-ring-text">
             <strong>{active ? (overtime > 0 ? `+${formatTimer(overtime)}` : formatTimer(elapsed)) : breakLeft ? formatTimer(breakLeft) : formatTimer((nextEntry ? nextEntry.end - nextEntry.start : freeLength) * 60)}</strong>
-            <span>{active ? (active.paused_at ? "Paused" : overtime > 0 ? "Overtime" : `of ${active.planned_minutes} min`) : breakLeft ? "Break" : "Ready"}</span>
+            <span>{active ? (active.paused_at ? (active.paused_by === "presence" ? "Away" : "Paused") : overtime > 0 ? "Overtime" : `of ${active.planned_minutes} min`) : breakLeft ? "Break" : "Ready"}</span>
           </div>
         </div>
 
