@@ -1,0 +1,291 @@
+"use client";
+import "@/app/study-day.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { togglePlanItemCompletion } from "@/app/dashboard/actions";
+import { loadStudyTimerToday, pauseStudyTimer, resumeStudyTimer, startStudyTimer, stopStudyTimer } from "@/app/dashboard/student/study-timer-actions";
+import {
+  DEFAULT_SETTINGS, buildSchedule, formatClock, formatTimer, minutesByItem, overflowOptions, parseClock, sessionSeconds,
+  type FixedBlock, type FlexibleTask, type ScheduleEntry, type ScheduleSettings, type TimerSession,
+} from "@/lib/study-day-schedule";
+import type { StudyCompletion, StudyItem } from "@/lib/student-planning";
+import type { StudentPlanExam } from "@/lib/student-plan-exams";
+
+const fa = (value: number) => value.toLocaleString("fa-IR");
+const faClock = (minutes: number) => formatClock(minutes).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
+const tones = ["blue", "green", "purple", "teal", "pink", "amber"];
+const BREAK_KEY = "nova-study-break";
+const FREE_LENGTHS = [25, 45, 60, 90];
+
+type Routine = { slot: 1 | 2; subject: string; duration: number | null };
+type Saved = { settings: ScheduleSettings; anchor: { day: string; minutes: number } | null };
+
+const tehranClock = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function tehranMinutes(ms: number) {
+  const parts = tehranClock.formatToParts(new Date(ms));
+  const get = (type: string) => Number(parts.find(part => part.type === type)?.value ?? 0);
+  return get("hour") * 60 + get("minute");
+}
+
+function readSaved(key: string): Saved {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (raw && typeof raw === "object" && raw.settings) return { settings: { ...DEFAULT_SETTINGS, ...raw.settings }, anchor: raw.anchor ?? null };
+  } catch { /* corrupt storage falls back to defaults */ }
+  return { settings: DEFAULT_SETTINGS, anchor: null };
+}
+
+export function StudyDayPlanner({ items, done, exams, dailyExams, routines, studentId, today, onProgressSaved }: {
+  items: StudyItem[];
+  done: Map<string, StudyCompletion>;
+  exams: StudentPlanExam[];
+  dailyExams: StudentPlanExam[];
+  routines: Routine[];
+  studentId: string;
+  today: string;
+  onProgressSaved?: (itemId: string, completed: boolean, count: number | null, minutes: number | null) => void;
+}) {
+  const storageKey = `nova-study-day:${studentId}`;
+  const [saved, setSaved] = useState<Saved>({ settings: DEFAULT_SETTINGS, anchor: null });
+  const [loadedSettings, setLoadedSettings] = useState(false);
+  useEffect(() => { setSaved(readSaved(storageKey)); setLoadedSettings(true); }, [storageKey]);
+  useEffect(() => { if (loadedSettings) localStorage.setItem(storageKey, JSON.stringify(saved)); }, [saved, loadedSettings, storageKey]);
+  const settings = saved.settings;
+  const setSettings = (patch: Partial<ScheduleSettings>) => setSaved(previous => ({ ...previous, settings: { ...previous.settings, ...patch } }));
+
+  const [sessions, setSessions] = useState<TimerSession[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [breakEnds, setBreakEnds] = useState<number | null>(null);
+  const [confirmItem, setConfirmItem] = useState<string | null>(null);
+  const [freeLabel, setFreeLabel] = useState("");
+  const [freeLength, setFreeLength] = useState(45);
+  const [showSettings, setShowSettings] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const result = await loadStudyTimerToday();
+    if (!result.ok) { setError("وضعیت تایمر دریافت نشد؛ صفحه را تازه‌سازی کن."); return; }
+    setError(null);
+    setOffset(Date.parse(result.data.server_now) - Date.now());
+    setSessions(result.data.sessions ?? []);
+  }, []);
+  useEffect(() => {
+    refresh();
+    const stored = Number(localStorage.getItem(BREAK_KEY));
+    if (stored > Date.now()) setBreakEnds(stored);
+    const poll = window.setInterval(refresh, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearInterval(poll); document.removeEventListener("visibilitychange", onVisible); };
+  }, [refresh]);
+  useEffect(() => { const tick = window.setInterval(() => setNowMs(Date.now()), 1000); return () => window.clearInterval(tick); }, []);
+  const serverNow = nowMs + offset;
+
+  const active = sessions.find(session => !session.ended_at) ?? null;
+  const timerMinutes = useMemo(() => minutesByItem(sessions, serverNow), [sessions, serverNow]);
+
+  // Auto-stop rules live on the server; ask it once the client sees a limit pass.
+  const staleChecked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const overtime = !active.paused_at && sessionSeconds(active, serverNow) > (active.planned_minutes + 30) * 60;
+    const longPause = active.paused_at && serverNow - Date.parse(active.paused_at) > 20 * 60_000;
+    if ((overtime || longPause) && staleChecked.current !== active.id) { staleChecked.current = active.id; refresh(); }
+  }, [active, serverNow, refresh]);
+
+  // Fixed blocks: designer exams (linked boxes and standalone exams of today).
+  const examById = useMemo(() => new Map(exams.map(exam => [exam.id, exam])), [exams]);
+  const { tasks, fixed } = useMemo(() => {
+    const fixedBlocks: FixedBlock[] = [];
+    const flexible: FlexibleTask[] = [];
+    const sorted = [...items].sort((a, b) => a.sort_order - b.sort_order);
+    sorted.forEach((item, index) => {
+      const linked = item.activity_type === "exam" && item.linked_exam_id ? examById.get(item.linked_exam_id) : undefined;
+      if (linked) {
+        const start = tehranMinutes(Date.parse(linked.starts_at));
+        fixedBlocks.push({ id: item.id, label: linked.title || item.subject, start, end: start + linked.duration_minutes, kind: "exam" });
+        return;
+      }
+      if (done.has(item.id)) return;
+      const left = Math.max(0, item.duration_minutes - (timerMinutes.get(item.id) ?? 0));
+      if (left < 5) return;
+      flexible.push({ id: item.id, itemId: item.id, label: item.chapter ? `${item.subject}، ${item.chapter}` : item.subject, minutes: left, tone: tones[index % tones.length] });
+    });
+    for (const exam of dailyExams) {
+      const start = tehranMinutes(Date.parse(exam.starts_at));
+      fixedBlocks.push({ id: `exam-${exam.id}`, label: exam.title, start, end: start + exam.duration_minutes, kind: "exam" });
+    }
+    routines.forEach(routine => {
+      if (routine.duration && routine.duration >= 5) flexible.push({ id: `routine-${routine.slot}`, itemId: null, label: routine.subject, minutes: routine.duration, tone: "teal" });
+    });
+    return { tasks: flexible, fixed: fixedBlocks };
+  }, [items, done, examById, dailyExams, routines, timerMinutes]);
+
+  const anchor = saved.anchor?.day === today ? saved.anchor.minutes : null;
+  const input = { settings, tasks, fixed, now: anchor };
+  const schedule = useMemo(() => buildSchedule(input), [settings, tasks, fixed, anchor]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = useMemo(() => schedule.overflowMinutes ? overflowOptions(input) : null, [schedule.overflowMinutes, settings, tasks, fixed, anchor]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const nowMinutes = tehranMinutes(serverNow);
+  const studyEntries = schedule.entries.filter((entry): entry is Extract<ScheduleEntry, { kind: "study" }> => entry.kind === "study");
+  const nextEntry = studyEntries.find(entry => entry.end > nowMinutes) ?? studyEntries[0] ?? null;
+  const plannedToday = items.filter(item => !(item.activity_type === "exam" && item.linked_exam_id)).reduce((sum, item) => sum + item.duration_minutes, 0);
+  const studiedToday = Math.round(sessions.reduce((sum, session) => sum + sessionSeconds(session, serverNow), 0) / 60);
+  const doneCount = items.filter(item => done.has(item.id)).length;
+
+  async function run<T>(action: () => Promise<{ ok: boolean; error?: string; data?: T }>) {
+    setBusy(true);
+    try {
+      const result = await action();
+      if (!result.ok) {
+        setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
+      }
+      await refresh();
+      return result;
+    } finally { setBusy(false); }
+  }
+
+  function start(entry: { itemId: string | null; label: string; minutes: number }) {
+    localStorage.removeItem(BREAK_KEY); setBreakEnds(null); setConfirmItem(null);
+    return run(() => startStudyTimer(entry.itemId, entry.label, Math.max(5, Math.min(720, Math.round(entry.minutes)))));
+  }
+  async function stop() {
+    if (!active) return;
+    const itemId = active.item_id;
+    const result = await run(() => stopStudyTimer(active.id));
+    if (result.ok) {
+      const ends = Date.now() + settings.breakMinutes * 60_000;
+      localStorage.setItem(BREAK_KEY, String(ends)); setBreakEnds(ends);
+      if (itemId && !done.has(itemId)) setConfirmItem(itemId);
+    }
+  }
+
+  const confirmTarget = confirmItem ? items.find(item => item.id === confirmItem) : undefined;
+  const [testCount, setTestCount] = useState("");
+  async function saveCompletion() {
+    if (!confirmTarget) return;
+    const minutes = Math.max(1, Math.min(1440, timerMinutes.get(confirmTarget.id) ?? 0));
+    const count = confirmTarget.activity_type === "practice_tests" && /^\d+$/.test(testCount) ? Math.min(5000, Math.max(1, Number(testCount))) : null;
+    setBusy(true);
+    const result = await togglePlanItemCompletion(confirmTarget.id, true, count, minutes).finally(() => setBusy(false));
+    if (result?.ok) { onProgressSaved?.(confirmTarget.id, true, count, minutes); setConfirmItem(null); setTestCount(""); }
+    else setError("ثبت انجام باکس انجام نشد؛ دوباره امتحان کن.");
+  }
+
+  const breakLeft = breakEnds ? Math.max(0, Math.round((breakEnds - nowMs) / 1000)) : 0;
+  const elapsed = active ? sessionSeconds(active, serverNow) : 0;
+  const planned = active ? active.planned_minutes * 60 : 1;
+  const ratio = active ? Math.min(1, elapsed / planned) : breakLeft ? 1 - breakLeft / Math.max(1, settings.breakMinutes * 60) : 0;
+  const overtime = active ? elapsed - planned : 0;
+  const R = 104, C = 2 * Math.PI * R;
+  const angle = -Math.PI / 2 + ratio * 2 * Math.PI;
+
+  const timeInput = (label: string, value: number, onChange: (minutes: number) => void) => (
+    <label className="sd-time"><span>{label}</span><input type="time" value={formatClock(value)} onChange={event => { const parsed = parseClock(event.target.value); if (parsed !== null) onChange(parsed); }}/></label>
+  );
+
+  return <section className="sd-planner" aria-label="برنامهٔ امروز من و حالت تمرکز">
+    <div className="sd-strip">
+      <div className="sd-heading"><h3>برنامهٔ امروز من</h3><p>باکس‌های مشاورت، چیده‌شده بین بیداری تا پایان روز</p></div>
+      <div className="sd-controls">
+        {timeInput("بیداری", settings.wake, wake => setSettings({ wake }))}
+        {timeInput("پایان", settings.end, end => setSettings({ end }))}
+        <button type="button" className="sd-replan" onClick={() => setSaved(previous => ({ ...previous, anchor: { day: today, minutes: tehranMinutes(serverNow) } }))}>دوباره بچین</button>
+        <div className="sd-stat"><span>مطالعهٔ امروز</span><strong>{fa(studiedToday)} از {fa(plannedToday)} دقیقه</strong></div>
+        <div className="sd-stat"><span>باکس‌ها</span><strong>{fa(doneCount)} از {fa(items.length)}</strong></div>
+      </div>
+    </div>
+    {error && <p className="sd-error" role="alert">{error}</p>}
+
+    <div className="sd-grid">
+      <div className="sd-focus" dir="ltr" aria-live="polite">
+        <header><strong>FOCUS MODE</strong><span dir="rtl">{active ? active.label : breakLeft ? "استراحت" : nextEntry ? nextEntry.label : freeLabel || "تایمر آزاد"}</span></header>
+        <span className="sd-presence">Presence Detection · Coming soon</span>
+        <div className="sd-ring">
+          <svg viewBox="0 0 240 240" aria-hidden="true">
+            <circle cx="120" cy="120" r={R} className="sd-ring-track"/>
+            <circle cx="120" cy="120" r={R} className={`sd-ring-value${breakLeft && !active ? " is-break" : ""}`} strokeDasharray={C} strokeDashoffset={C * (1 - ratio)} transform="rotate(-90 120 120)"/>
+            {(active || breakLeft > 0) && <circle cx={120 + R * Math.cos(angle)} cy={120 + R * Math.sin(angle)} r="9" className="sd-ring-dot"/>}
+          </svg>
+          <div className="sd-ring-text">
+            <strong>{active ? (overtime > 0 ? `+${formatTimer(overtime)}` : formatTimer(elapsed)) : breakLeft ? formatTimer(breakLeft) : formatTimer((nextEntry ? nextEntry.end - nextEntry.start : freeLength) * 60)}</strong>
+            <span>{active ? (active.paused_at ? "Paused" : overtime > 0 ? "Overtime" : `of ${active.planned_minutes} min`) : breakLeft ? "Break" : "Ready"}</span>
+          </div>
+        </div>
+
+        {active ? <div className="sd-actions">
+          {active.paused_at
+            ? <button type="button" className="sd-secondary" disabled={busy} onClick={() => run(() => resumeStudyTimer(active.id))}>Resume</button>
+            : <button type="button" className="sd-secondary" disabled={busy} onClick={() => run(() => pauseStudyTimer(active.id))}>Pause</button>}
+          <button type="button" className="sd-primary" disabled={busy} onClick={stop}>End Part</button>
+        </div> : breakLeft ? <div className="sd-actions">
+          <button type="button" className="sd-secondary" onClick={() => { localStorage.removeItem(BREAK_KEY); setBreakEnds(null); }}>Skip Break</button>
+          {nextEntry && <button type="button" className="sd-primary" disabled={busy} onClick={() => start({ itemId: nextEntry.itemId, label: nextEntry.label, minutes: nextEntry.end - nextEntry.start })}>Start Next</button>}
+        </div> : nextEntry ? <div className="sd-actions">
+          <button type="button" className="sd-primary sd-wide" disabled={busy} onClick={() => start({ itemId: nextEntry.itemId, label: nextEntry.label, minutes: nextEntry.end - nextEntry.start })}>Start Focus</button>
+        </div> : <div className="sd-free">
+          <input dir="rtl" value={freeLabel} maxLength={80} placeholder="چه چیزی می‌خوانی؟" onChange={event => setFreeLabel(event.target.value)} aria-label="موضوع تایمر آزاد"/>
+          <div className="sd-lengths" role="group" aria-label="Timer length">{FREE_LENGTHS.map(length => <button type="button" key={length} aria-pressed={freeLength === length} onClick={() => setFreeLength(length)}>{length} min</button>)}</div>
+          <button type="button" className="sd-primary sd-wide" disabled={busy || !freeLabel.trim()} onClick={() => start({ itemId: null, label: freeLabel.trim(), minutes: freeLength })}>Start Focus</button>
+        </div>}
+
+        {confirmTarget ? <div className="sd-confirm" dir="rtl">
+          <p>ثبت انجام «{confirmTarget.subject}» با {fa(timerMinutes.get(confirmTarget.id) ?? 0)} دقیقهٔ تایمر؟</p>
+          {confirmTarget.activity_type === "practice_tests" && <label>تعداد تست<input inputMode="numeric" dir="ltr" value={testCount} onChange={event => setTestCount(event.target.value.replace(/[^\d]/g, "").slice(0, 4))}/></label>}
+          <div><button type="button" className="sd-primary" disabled={busy} onClick={saveCompletion}>ثبت</button><button type="button" className="sd-secondary" onClick={() => setConfirmItem(null)}>بعداً</button></div>
+        </div> : !active && breakLeft > 0 && nextEntry ? <p className="sd-next"><i/>UP NEXT <b>{nextEntry.end - nextEntry.start} min focus</b></p> : null}
+        {active && <p className="sd-next"><i/>UP NEXT <b>{settings.breakMinutes} min break</b> <span>{formatClock(tehranMinutes(Date.parse(active.started_at) + (active.planned_minutes * 60 + active.paused_seconds) * 1000))}</span></p>}
+      </div>
+
+      <div className="sd-schedule">
+        <div className="sd-schedule-head"><h4>زمان‌بندی</h4><button type="button" onClick={() => setShowSettings(value => !value)} aria-expanded={showSettings}>تنظیمات</button></div>
+        {showSettings && <div className="sd-settings">
+          <label>طول هر پارت<select value={settings.partMax} onChange={event => setSettings({ partMax: Number(event.target.value) })}>{[45, 60, 75, 90, 120].map(value => <option key={value} value={value}>{fa(value)} دقیقه</option>)}</select></label>
+          <label>استراحت بین پارت‌ها<select value={settings.breakMinutes} onChange={event => setSettings({ breakMinutes: Number(event.target.value) })}>{[10, 15, 20, 30].map(value => <option key={value} value={value}>{fa(value)} دقیقه</option>)}</select></label>
+          <label>شروع بعد از بیداری<select value={settings.startBuffer} onChange={event => setSettings({ startBuffer: Number(event.target.value) })}>{[0, 15, 30, 45, 60].map(value => <option key={value} value={value}>{fa(value)} دقیقه</option>)}</select></label>
+          {settings.meals.map((meal, index) => <div className="sd-block-row" key={meal.id}>
+            <span>{meal.label}</span>
+            {timeInput("از", meal.start, start => setSettings({ meals: settings.meals.map((m, i) => i === index ? { ...m, start, end: start + (m.end - m.start) } : m) }))}
+            {timeInput("تا", meal.end, end => setSettings({ meals: settings.meals.map((m, i) => i === index && end > m.start ? { ...m, end } : m) }))}
+          </div>)}
+          <p className="sd-settings-title">زمان‌های مشغول (مدرسه، کلاس، جلسه)</p>
+          {settings.busy.map((block, index) => <div className="sd-block-row" key={block.id}>
+            <input value={block.label} maxLength={40} aria-label="عنوان" onChange={event => setSettings({ busy: settings.busy.map((b, i) => i === index ? { ...b, label: event.target.value } : b) })}/>
+            {timeInput("از", block.start, start => setSettings({ busy: settings.busy.map((b, i) => i === index ? { ...b, start, end: Math.max(start + 15, b.end) } : b) }))}
+            {timeInput("تا", block.end, end => setSettings({ busy: settings.busy.map((b, i) => i === index && end > b.start ? { ...b, end } : b) }))}
+            <button type="button" className="sd-remove" onClick={() => setSettings({ busy: settings.busy.filter((_, i) => i !== index) })}>حذف</button>
+          </div>)}
+          <button type="button" className="sd-add" onClick={() => setSettings({ busy: [...settings.busy, { id: `busy-${Date.now()}`, label: "مدرسه", start: 7 * 60 + 30, end: 13 * 60, kind: "busy" }] })}>افزودن زمان مشغول</button>
+        </div>}
+
+        {schedule.warnings.map(warning => <p key={warning} className="sd-warning">{warning}</p>)}
+        {schedule.overflowMinutes > 0 && <div className="sd-overflow" role="status">
+          <p>{fa(schedule.overflowMinutes)} دقیقه از باکس‌های امروز جا نشد: {schedule.overflow.map(item => item.label).join("، ")}</p>
+          <div>
+            {options && settings.breakMinutes > 15 && <button type="button" onClick={() => setSettings({ breakMinutes: 15 })}>استراحت‌ها ۱۵ دقیقه{options.shorterBreaksFits ? "" : ` (${fa(options.shorterBreaksOverflow)} دقیقه باز هم جا نمی‌شود)`}</button>}
+            {options?.laterEnd != null && <button type="button" onClick={() => setSettings({ end: options.laterEnd! })}>پایان روز {faClock(options.laterEnd)}</button>}
+          </div>
+        </div>}
+
+        {!items.length && !dailyExams.length && <p className="sd-empty">امروز برنامه‌ای از مشاور نداری؛ با تایمر آزاد هم زمان مطالعه‌ات ثبت می‌شود.</p>}
+        <ol className="sd-list">
+          {schedule.entries.map(entry => {
+            if (entry.kind === "break") return <li key={`b-${entry.start}`} className="sd-row is-rest"><span>استراحت</span><time>{faClock(entry.start)} – {faClock(entry.end)}</time></li>;
+            if (entry.kind === "fixed") return <li key={`f-${entry.block.id}-${entry.start}`} className={`sd-row is-${entry.block.kind}`}><div><strong>{entry.block.label}</strong>{entry.block.kind === "exam" && <small>ساعت ثابت</small>}</div><time>{faClock(entry.start)} – {faClock(entry.end)}</time></li>;
+            const running = active && active.item_id === entry.itemId && active.label === entry.label;
+            const now = !active && entry.start <= nowMinutes && entry.end > nowMinutes;
+            const timed = entry.itemId ? timerMinutes.get(entry.itemId) ?? 0 : 0;
+            return <li key={`s-${entry.taskId}-${entry.start}`} className={`sd-row is-study tone-${entry.tone}${running ? " is-running" : ""}`}>
+              <div><strong>{entry.label}{entry.parts > 1 ? `، پارت ${fa(entry.part)}` : ""}</strong><small>{fa(entry.end - entry.start)} دقیقه{timed ? ` · ${fa(timed)} دقیقه با تایمر` : ""}</small></div>
+              {running ? <span className="sd-badge is-live">در حال مطالعه</span> : now ? <span className="sd-badge is-now">الان</span> : null}
+              {!active && <button type="button" className="sd-start" disabled={busy} onClick={() => start({ itemId: entry.itemId, label: entry.label, minutes: entry.end - entry.start })}>شروع</button>}
+              <time>{faClock(entry.start)} – {faClock(entry.end)}</time>
+            </li>;
+          })}
+        </ol>
+        {doneCount > 0 && <p className="sd-done-note">{fa(doneCount)} باکسِ انجام‌شده قفل است و دوباره چیده نمی‌شود.</p>}
+      </div>
+    </div>
+  </section>;
+}
