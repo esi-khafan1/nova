@@ -126,11 +126,13 @@ create table private.course_offer_settings (
   plan text not null,
   discount_percent smallint not null,
   monthly_price integer not null,
+  renewal_discount_price integer,
   constraint course_offer_settings_discount_percent_check CHECK (((discount_percent >= 0) AND (discount_percent <= 100))),
   constraint course_offer_settings_grade_check CHECK (((grade >= 9) AND (grade <= 12))),
   constraint course_offer_settings_monthly_price_check CHECK (((monthly_price >= 0) AND (monthly_price <= 100000000) AND ((monthly_price % 10000) = 0))),
   constraint course_offer_settings_pkey PRIMARY KEY (grade, plan),
-  constraint course_offer_settings_plan_check CHECK ((plan = ANY (ARRAY['base'::text, 'progress'::text])))
+  constraint course_offer_settings_plan_check CHECK ((plan = ANY (ARRAY['base'::text, 'progress'::text]))),
+  constraint course_offer_settings_renewal_discount_price_check CHECK (((renewal_discount_price IS NULL) OR ((renewal_discount_price >= 0) AND (renewal_discount_price <= 100000000) AND ((renewal_discount_price % 10000) = 0))))
 );
 alter table private.course_offer_settings enable row level security;
 create table private.course_sale_status (
@@ -5085,14 +5087,14 @@ CREATE OR REPLACE FUNCTION public.quote_student_renewal(target_grade smallint, t
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare me uuid:=(select auth.uid()); monthly bigint; original bigint; final bigint; discount smallint:=0; attempt private.renewal_discount_attempts%rowtype; qid uuid; secret private.renewal_discount_secret%rowtype;
+declare me uuid:=(select auth.uid()); monthly bigint; renewal_monthly bigint; original bigint; final bigint; discount smallint:=0; attempt private.renewal_discount_attempts%rowtype; qid uuid; secret private.renewal_discount_secret%rowtype;
 begin
  perform private.require_renewal_access();
  if target_grade is null or target_grade not between 9 and 12 or target_course is null or target_course not in ('base','progress') or target_months is null or target_months not in (1,3,6,12)
  or (target_grade=9 and target_field is not null) or (target_grade<>9 and (target_field is null or target_field not in ('mathematics','experimental_sciences','humanities')))
  or length(coalesce(target_code,''))>64 then raise exception 'Invalid selection' using errcode='22023'; end if;
  if not (select public.course_enrollment_open()) then raise exception 'Course capacity full' using errcode='P0001';end if;
- select monthly_price into monthly from private.course_offer_settings where grade=target_grade and plan=target_course;
+ select monthly_price,renewal_discount_price into monthly,renewal_monthly from private.course_offer_settings where grade=target_grade and plan=target_course;
  if monthly is null then raise exception 'Offer unavailable' using errcode='22023';end if;
  if btrim(coalesce(target_code,''))<>'' then
    insert into private.renewal_discount_attempts(student_id) values(me) on conflict(student_id) do nothing;
@@ -5106,7 +5108,8 @@ begin
    end if;
    discount:=15;
  end if;
- original:=monthly*target_months; final:=(original*(100-discount)+50)/100;
+ original:=monthly*target_months;
+ if discount=15 and renewal_monthly is not null then final:=renewal_monthly*target_months; else final:=(original*(100-discount)+50)/100; end if;
  insert into private.renewal_quotes(student_id,grade,study_field,course_type,months,base_price,discount_percent,payable_price)
  values(me,target_grade,target_field,target_course,target_months,original,discount,final) returning id into qid;
  return jsonb_build_object('status','ok','quote_id',qid,'base_price',original,'discount_percent',discount,'payable_price',final);
