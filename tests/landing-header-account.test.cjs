@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const ts=require('typescript');const React=require('react');const {act,forwardRef}=React;const {JSDOM}=require('jsdom');
+const source=fs.readFileSync('components/landing-header.tsx','utf8');
+const dom=new JSDOM('<div id="root"></div>',{url:'https://nova.example/'});global.window=dom.window;global.document=dom.window.document;global.IS_REACT_ACT_ENVIRONMENT=true;
+const motion=new Proxy({},{get(_t,tag){return forwardRef(({children,...p},ref)=>{for(const k of['initial','animate','exit','transition'])delete p[k];return React.createElement(tag,{...p,ref},children)})}});
+const m={exports:{}};vm.runInNewContext(ts.transpileModule(source,{fileName:'x.tsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:m,exports:m.exports,require:n=>n==='react'?React:n==='motion/react'?{AnimatePresence:({children})=>children,motion,useReducedMotion:()=>false}:n==='next/link'?{__esModule:true,default:({children,...p})=>{delete p.prefetch;return React.createElement('a',p,children)}}:require('react/jsx-runtime'),document,window,Map});
+const root=require('react-dom/client').createRoot(document.getElementById('root'));
+(async()=>{
+ await act(async()=>root.render(React.createElement(m.exports.LandingHeader,{isAuthenticated:true,studentPanel:true,account:{name:'سارا محمدی',role:'student'},signOutAction:async()=>{}})));
+ const chip=document.querySelector('.nova-account-chip');assert.ok(chip);assert.equal(chip.querySelector('.nova-account-avatar').textContent,'س');
+ assert.match(chip.textContent,/سارا محمدی.*دانش‌آموز/);
+ await act(async()=>chip.dispatchEvent(new window.MouseEvent('click',{bubbles:true})));
+ const links=[...document.querySelectorAll('.nova-account-menu a')].map(a=>a.getAttribute('href'));assert.deepEqual(links,['/dashboard/student','/dashboard/student/account']);
+ assert.ok(document.querySelector('.nova-account-signout'));
+ await act(async()=>document.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape'})));assert.equal(document.querySelector('.nova-account-menu'),null);
+ await act(async()=>root.render(React.createElement(m.exports.LandingHeader,{isAuthenticated:true,counselorPanel:true,account:{name:'',role:'counselor'}})));
+ assert.match(document.querySelector('.nova-account-chip').textContent,/کاربر نووا.*مشاور/);
+ await act(async()=>root.render(React.createElement(m.exports.LandingHeader,{isAuthenticated:false})));
+ assert.equal(document.querySelector('.nova-account-chip'),null);assert.ok(document.querySelector('a[aria-label="حساب کاربری"]'));
+ console.log('account chip ok');dom.window.close();
+})().catch(e=>{console.error(e);process.exitCode=1});

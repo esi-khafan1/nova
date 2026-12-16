@@ -30,3 +30,20 @@
 .landing-v2d .nova-footer-brand{display:inline-flex;align-items:center;justify-content:center;width:84px;height:84px;border-radius:12px}
 .landing-v2d .nova-footer-brand img{display:block;width:84px;height:84px;object-fit:contain}
 .landing-v2d .nova-footer-brand:focus-visible{outline:3px solid #176bce;outline-offset:4px}
+/* Navbar account chip: name and role of the signed-in user (all roles). */
+.nova-account{position:relative;display:flex}
+.nova-account-chip{display:inline-flex;align-items:center;gap:10px;height:48px;min-height:48px;max-width:260px;padding:0 6px 0 12px;border:1px solid #dceafb;border-radius:14px;background:#f5f9ff;color:#123b63;font:inherit;cursor:pointer;text-align:start}
+.nova-account-chip:hover,.nova-account-chip[aria-expanded="true"]{background:#eef6ff;border-color:#b9d5f5}
+.nova-account-avatar{display:inline-flex;align-items:center;justify-content:center;width:36px;min-width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1d4ed8,#f97316);color:#fff;font-weight:800;font-size:17px;line-height:1}
+.nova-account-text{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.nova-account-text strong,.nova-account-menu-head strong{font-size:14px;font-weight:700;color:#123b63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nova-account-text small,.nova-account-menu-head small{font-size:12px;color:#176bce;white-space:nowrap}
+.nova-account-caret{width:14px;height:14px;flex-shrink:0;color:#176bce}
+.nova-account-menu{position:absolute;top:calc(100% + 10px);inset-inline-end:0;z-index:70;width:240px;max-width:calc(100vw - 24px);padding:8px;background:#fff;border:1px solid #dceafb;border-radius:16px;box-shadow:0 14px 34px rgba(23,107,206,.18);display:flex;flex-direction:column;gap:2px}
+.nova-account-menu-head{display:flex;flex-direction:column;gap:2px;padding:10px 12px 12px;margin-bottom:4px;border-bottom:1px solid #e3edf8}
+.nova-account-menu a,.nova-account-signout{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:#123b63;font:inherit;font-size:14px;text-decoration:none;background:transparent;border:0;width:100%;cursor:pointer;text-align:start}
+.nova-account-menu a:hover,.nova-account-signout:hover{background:#eef6ff}
+.nova-account-menu form{margin:0}
+.nova-account-signout{color:#c2410c}
+.nova-account-chip:focus-visible,.nova-account-menu a:focus-visible,.nova-account-signout:focus-visible{outline:3px solid #176bce;outline-offset:3px}
+@media(max-width:700px){.nova-account-chip{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;justify-content:center;border:0;background:transparent;border-radius:50%}.nova-account-text,.nova-account-caret{display:none}.nova-account-avatar{width:34px;min-width:34px;height:34px;font-size:16px}.nova-account-menu{position:fixed;top:84px;inset-inline-end:12px}}

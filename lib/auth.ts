@@ -39,6 +39,17 @@ const getRequestProfile = cache(async () => {
   return { supabase, user, profile };
 });
 
+export type HeaderAccount = { name: string; role: AppRole };
+// Display only (navbar name chip). Never use it to authorize anything.
+// Guests never call the RPC: it is granted to authenticated users only.
+export async function getHeaderAccount(): Promise<HeaderAccount | null> {
+  const { user } = await getRequestUser();
+  if (!user) return null;
+  const { profile } = await getOwnProfile();
+  if (!profile || profile.id !== user.id) return null;
+  return { name: profile.full_name, role: profile.role };
+}
+
 // Routing hint only: this endpoint returns a destination, not protected data.
 // Every destination page/action still performs full requireProfile/getUser checks.
 export async function getDashboardDestination() {

@@ -58,7 +58,41 @@ const supportAgentItems = [
   { label: "مشاهده سایت", href: "/", icon: "about", private: false },
 ];
 
-export function LandingHeader({ isAuthenticated, studentPanel = false, counselorPanel = false, examDesignerPanel = false, contentManagerPanel = false, supportAgentPanel = false }: { isAuthenticated: boolean; studentPanel?: boolean; counselorPanel?: boolean; examDesignerPanel?: boolean; contentManagerPanel?: boolean; supportAgentPanel?: boolean }) {
+type HeaderRole = "student" | "counselor" | "exam_designer" | "admin" | "content_manager" | "support_agent";
+type HeaderAccount = { name: string; role: HeaderRole };
+const roleLabels: Record<HeaderRole, string> = { student: "دانش‌آموز", counselor: "مشاور", admin: "مدیر", exam_designer: "طراح آزمون", content_manager: "مدیر محتوا", support_agent: "پشتیبان سایت" };
+
+// Signed-in users see their name and role instead of the bare account icon.
+function AccountMenu({ account, signOutAction }: { account: HeaderAccount; signOutAction?: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const name = account.name?.trim() || "کاربر نووا";
+  const role = roleLabels[account.role] ?? "کاربر";
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: MouseEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+    const keydown = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", keydown);
+    return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", keydown); };
+  }, [open]);
+  return <div className="nova-account" ref={box}>
+    <button ref={button} type="button" className="nova-account-chip" aria-haspopup="menu" aria-expanded={open} aria-controls="nova-account-menu" aria-label={`حساب کاربری ${name}`} onClick={() => setOpen(value => !value)}>
+      <span className="nova-account-avatar" aria-hidden="true">{name.slice(0, 1)}</span>
+      <span className="nova-account-text"><strong>{name}</strong><small>{role}</small></span>
+      <svg className="nova-account-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+    {open && <div id="nova-account-menu" className="nova-account-menu" role="menu">
+      <div className="nova-account-menu-head"><strong>{name}</strong><small>{role}</small></div>
+      <Link role="menuitem" href={`/dashboard/${account.role}`} prefetch={false} onClick={() => setOpen(false)}>پنل من</Link>
+      <Link role="menuitem" href={account.role === "student" ? "/dashboard/student/account" : "/dashboard/account"} prefetch={false} onClick={() => setOpen(false)}>حساب کاربری</Link>
+      {signOutAction && <form action={signOutAction}><button role="menuitem" type="submit" className="nova-account-signout">خروج از حساب</button></form>}
+    </div>}
+  </div>;
+}
+
+export function LandingHeader({ isAuthenticated, studentPanel = false, counselorPanel = false, examDesignerPanel = false, contentManagerPanel = false, supportAgentPanel = false, account = null, signOutAction }: { isAuthenticated: boolean; studentPanel?: boolean; counselorPanel?: boolean; examDesignerPanel?: boolean; contentManagerPanel?: boolean; supportAgentPanel?: boolean; account?: HeaderAccount | null; signOutAction?: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const reduced = useReducedMotion();
@@ -99,7 +133,7 @@ export function LandingHeader({ isAuthenticated, studentPanel = false, counselor
         <button ref={trigger} type="button" className="nova-icon-button nova-menu-trigger nova-burger" aria-label="باز کردن منو" aria-expanded={open} aria-controls="nova-navigation" onClick={() => setOpen(true)}><MenuBars open={open} /></button>
         <Link href="/" className="nova-header-brand" aria-label="صفحه اصلی نوا"><img src="/nova/mark.svg" width="84" height="84" alt="لوگوی N نوا" /></Link>
         <div className="nova-header-tools">
-          <Link href={examDesignerPanel ? "/dashboard/exam_designer" : counselorPanel ? "/dashboard/counselor" : contentManagerPanel || supportAgentPanel ? "/dashboard/account" : studentPanel ? "/dashboard/student/account" : isAuthenticated ? "/dashboard" : "/auth?mode=signin"} className="nova-icon-button" aria-label="حساب کاربری"><Icon type="account" /></Link>
+          {account && isAuthenticated ? <AccountMenu account={account} signOutAction={signOutAction} /> : <Link href={examDesignerPanel ? "/dashboard/exam_designer" : counselorPanel ? "/dashboard/counselor" : contentManagerPanel || supportAgentPanel ? "/dashboard/account" : studentPanel ? "/dashboard/student/account" : isAuthenticated ? "/dashboard" : "/auth?mode=signin"} className="nova-icon-button" aria-label="حساب کاربری"><Icon type="account" /></Link>}
           <button type="button" className="nova-icon-button" aria-label="سبد خرید" onClick={() => cart.current?.showModal()}><Icon type="cart" /></button>
         </div>
       </div>
