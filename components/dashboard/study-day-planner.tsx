@@ -16,7 +16,6 @@ const faClock = (minutes: number) => formatClock(minutes).replace(/\d/g, d => "�
 const tones = ["blue", "green", "purple", "teal", "pink", "amber"];
 const BREAK_KEY = "nova-study-break";
 const FREE_LENGTHS = [25, 45, 60, 90];
-const PRESENCE_KEY = "nova-presence-detection";
 type PresenceStatus = "off" | "idle" | "loading" | "present" | "absent" | "away" | "error";
 
 type Routine = { slot: 1 | 2; subject: string; duration: number | null };
@@ -89,17 +88,12 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const timerMinutes = useMemo(() => minutesByItem(sessions, serverNow), [sessions, serverNow]);
 
   // Presence detection (opt-in): camera runs only while a focus session is open.
-  const [presenceOn, setPresenceOn] = useState(false);
+  // Always on (owner, 2026-12-17): the camera starts with the focus timer, no extra button.
+  const presenceOn = true;
   const [presence, setPresence] = useState<{ status: PresenceStatus }>({ status: "off" });
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
-  useEffect(() => { setPresenceOn(localStorage.getItem(PRESENCE_KEY) === "on"); }, []);
-  function togglePresence() {
-    const next = !presenceOn;
-    localStorage.setItem(PRESENCE_KEY, next ? "on" : "off");
-    setPresenceOn(next);
-  }
   const activeId = active?.id ?? null;
   useEffect(() => {
     if (!presenceOn) { setPresence({ status: "off" }); return; }
@@ -136,13 +130,13 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     return () => { cancelled = true; window.clearInterval(tick); camera?.close(); };
   }, [presenceOn, activeId, refresh]);
   const presenceLabel = {
-    off: "Presence Detection · Off",
-    idle: "Presence Detection · On",
+    off: "Presence Detection",
+    idle: "Presence Detection",
     loading: "Starting camera…",
     present: "At desk",
     absent: "At desk",
     away: "Away",
-    error: "Camera unavailable",
+    error: "Camera blocked · allow access",
   }[presence.status];
 
   // Auto-stop rules live on the server; ask it once the client sees a limit pass.
@@ -262,7 +256,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
       <div className="sd-focus" dir="ltr" aria-live="polite">
         <header><strong>FOCUS MODE</strong><span dir="rtl">{active ? active.label : breakLeft ? "استراحت" : nextEntry ? nextEntry.label : freeLabel || "تایمر آزاد"}</span></header>
         <div className="sd-presence-row">
-          <button type="button" className={`sd-presence is-${presence.status}`} aria-pressed={presenceOn} onClick={togglePresence}><i aria-hidden="true"/>{presenceLabel}</button>
+          <span className={`sd-presence is-${presence.status}`} role="status"><i aria-hidden="true"/>{presenceLabel}</span>
           {presenceOn && <video ref={videoRef} className={`sd-cam${activeId ? "" : " is-idle"}`} muted playsInline aria-label="Camera preview"/>}
         </div>
         {presenceOn && <small className="sd-presence-note">{activeId ? "On-device only. No video is saved or sent." : "Camera starts with your focus session."}</small>}

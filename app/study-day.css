@@ -17,7 +17,7 @@
 .sd-focus header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;width:100%}
 .sd-focus header strong{font-size:18px;letter-spacing:.04em}.sd-focus header span{font-size:16px;font-weight:700;color:#fff;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sd-presence-row{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.sd-presence{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:0;border-radius:999px;background:var(--sd-navy-2);color:#ffd2a8;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.sd-presence{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:0;border-radius:999px;background:var(--sd-navy-2);color:#ffd2a8;font:inherit;font-size:12px;font-weight:700}
 .sd-presence i{width:8px;height:8px;border-radius:50%;background:#ffd2a8}
 .sd-presence.is-present i{background:#4ade80}.sd-presence.is-absent i,.sd-presence.is-away i{background:var(--sd-orange)}
 .sd-presence.is-error{color:#ffb4a8}.sd-presence.is-error i{background:#ff6b5b}
