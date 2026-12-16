@@ -1,14 +1,15 @@
 // Presence detection for the focus timer: pure rules, shared by the UI and tests.
 // The camera and the model run only in the student's browser; nothing is uploaded.
 
-/** Desk empty this long (seconds) pauses the timer (owner, 2026-12-16). */
-export const AWAY_AFTER_SECONDS = 1.5;
-/** Seen again this long (seconds) resumes it. */
-export const BACK_AFTER_SECONDS = 1.5;
+/** Face gone this long (seconds) pauses the timer: near-instant, only enough
+ *  to ignore a single missed frame (owner, 2026-12-16: no 1.5 s wait). */
+export const AWAY_AFTER_SECONDS = 0.6;
+/** Face seen again this long (seconds) resumes it. */
+export const BACK_AFTER_SECONDS = 0.4;
 /** The server accepts at most this much back-dating for a presence pause. */
 export const MAX_AWAY_BACKDATE_SECONDS = 10;
 /** How often the camera frame is checked (ms). */
-export const PRESENCE_SAMPLE_MS = 250;
+export const PRESENCE_SAMPLE_MS = 200;
 
 export type PresenceTracker = { absentSince: number | null; presentSince: number | null; away: boolean };
 export const initialTracker = (): PresenceTracker => ({ absentSince: null, presentSince: null, away: false });

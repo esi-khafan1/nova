@@ -1,7 +1,10 @@
-// Browser-only: on-device person check from the front camera with MediaPipe.
-// Model and wasm files are self-hosted under /mediapipe/<version>/ so no
-// third-party CDN is needed. Frames never leave the device.
-import type { FaceDetector, ObjectDetector } from "@mediapipe/tasks-vision";
+// Browser-only: on-device check that the student is seated at the desk, from
+// the front camera with MediaPipe's face detector. Seated = a face is in the
+// frame; standing up takes the face out of a laptop/phone camera's view (a
+// body-only "person" check kept seeing a standing student, so it is not used).
+// Model and wasm are self-hosted under /mediapipe/<version>/ (no third-party
+// CDN). Frames never leave the device.
+import type { FaceDetector } from "@mediapipe/tasks-vision";
 
 const BASE = "/mediapipe/1.4.0";
 
@@ -11,21 +14,17 @@ export async function openPresenceCamera(video: HTMLVideoElement): Promise<Prese
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("camera_unsupported");
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
   let face: FaceDetector | null = null;
-  let person: ObjectDetector | null = null;
   try {
     video.srcObject = stream; video.muted = true; video.playsInline = true;
     await video.play();
     const vision = await import("@mediapipe/tasks-vision");
     const files = await vision.FilesetResolver.forVisionTasks(BASE);
+    // A lower threshold keeps a face tilted down over a book.
     face = await vision.FaceDetector.createFromOptions(files, {
-      baseOptions: { modelAssetPath: `${BASE}/blaze_face_short_range.tflite`, delegate: "CPU" }, runningMode: "VIDEO", minDetectionConfidence: 0.4,
-    });
-    // A head bent over a book often hides the face; a person box still shows.
-    person = await vision.ObjectDetector.createFromOptions(files, {
-      baseOptions: { modelAssetPath: `${BASE}/efficientdet_lite0.tflite`, delegate: "CPU" }, runningMode: "VIDEO", categoryAllowlist: ["person"], scoreThreshold: 0.35, maxResults: 1,
+      baseOptions: { modelAssetPath: `${BASE}/blaze_face_short_range.tflite`, delegate: "CPU" }, runningMode: "VIDEO", minDetectionConfidence: 0.3,
     });
   } catch (error) {
-    stream.getTracks().forEach(track => track.stop()); face?.close(); person?.close();
+    stream.getTracks().forEach(track => track.stop()); face?.close();
     throw error;
   }
   let last = 0;
@@ -36,9 +35,8 @@ export async function openPresenceCamera(video: HTMLVideoElement): Promise<Prese
       if (!live) throw new Error("camera_ended");
       if (video.readyState < 2) return true; // no frame yet: never count as away
       const at = Math.max(performance.now(), last + 1); last = at;
-      if (face!.detectForVideo(video, at).detections.length) return true;
-      return person!.detectForVideo(video, at + 0.5).detections.length > 0;
+      return face!.detectForVideo(video, at).detections.length > 0;
     },
-    close() { stream.getTracks().forEach(track => track.stop()); video.srcObject = null; face?.close(); person?.close(); },
+    close() { stream.getTracks().forEach(track => track.stop()); video.srcObject = null; face?.close(); },
   };
 }
