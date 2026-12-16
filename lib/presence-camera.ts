@@ -19,9 +19,9 @@ export async function openPresenceCamera(video: HTMLVideoElement): Promise<Prese
     await video.play();
     const vision = await import("@mediapipe/tasks-vision");
     const files = await vision.FilesetResolver.forVisionTasks(BASE);
-    // A lower threshold keeps a face tilted down over a book.
+    // 0.5 rejects walls and posters; a face tilted over a book still passes.
     face = await vision.FaceDetector.createFromOptions(files, {
-      baseOptions: { modelAssetPath: `${BASE}/blaze_face_short_range.tflite`, delegate: "CPU" }, runningMode: "VIDEO", minDetectionConfidence: 0.3,
+      baseOptions: { modelAssetPath: `${BASE}/blaze_face_short_range.tflite`, delegate: "CPU" }, runningMode: "VIDEO", minDetectionConfidence: 0.5,
     });
   } catch (error) {
     stream.getTracks().forEach(track => track.stop()); face?.close();

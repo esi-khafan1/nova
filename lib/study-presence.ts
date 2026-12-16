@@ -16,13 +16,16 @@ export const initialTracker = (): PresenceTracker => ({ absentSince: null, prese
 
 export type PresenceEvent = { type: "none" } | { type: "away"; awaySeconds: number } | { type: "back" };
 
-/** Feeds one observation (at ms) and says whether the student just left or came back. */
+/** Feeds one observation (at ms) and says whether the student just left or came back.
+ *  Both directions need a steady signal: a stray detection (a wall or poster
+ *  briefly read as a face) never cancels an absence, and one missed frame
+ *  never starts one. */
 export function observePresence(state: PresenceTracker, seen: boolean, at: number): { state: PresenceTracker; event: PresenceEvent } {
   if (seen) {
     const presentSince = state.presentSince ?? at;
-    if (state.away && at - presentSince >= BACK_AFTER_SECONDS * 1000)
-      return { state: { absentSince: null, presentSince, away: false }, event: { type: "back" } };
-    return { state: { absentSince: state.away ? state.absentSince : null, presentSince, away: state.away }, event: { type: "none" } };
+    const steady = at - presentSince >= BACK_AFTER_SECONDS * 1000;
+    if (state.away && steady) return { state: { absentSince: null, presentSince, away: false }, event: { type: "back" } };
+    return { state: { absentSince: steady ? null : state.absentSince, presentSince, away: state.away }, event: { type: "none" } };
   }
   const absentSince = state.absentSince ?? at;
   const next = { absentSince, presentSince: null, away: state.away };
