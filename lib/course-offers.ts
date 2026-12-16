@@ -2,7 +2,7 @@ export type CourseOffer = {grade: 9|10|11|12; plan: "base"|"progress"; discount_
 export type CourseOffers = CourseOffer[];
 
 export function originalMonthlyPrice(grade: number, plan: "base"|"progress") {
-  return grade === 12 ? (plan === "base" ? 3200000 : 3500000) : (plan === "base" ? 3000000 : 3400000);
+  return grade === 12 ? (plan === "base" ? 3200000 : 3500000) : (plan === "base" ? 3000000 : 3300000);
 }
 export function priceFromDiscount(grade: number, plan: "base"|"progress", percent: number) {
   return Math.round(originalMonthlyPrice(grade,plan)*(100-percent)/100/10000)*10000;
