@@ -14,6 +14,7 @@ import type { StudentPlanExam } from "@/lib/student-plan-exams";
 const fa = (value: number) => value.toLocaleString("fa-IR");
 const faClock = (minutes: number) => formatClock(minutes).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
 const tones = ["blue", "green", "purple", "teal", "pink", "amber"];
+const CAM_KEY = "nova.presence.camera.v1";
 const BREAK_KEY = "nova-study-break";
 const FREE_LENGTHS = [25, 45, 60, 90];
 type PresenceStatus = "off" | "idle" | "loading" | "present" | "absent" | "away" | "error";
@@ -87,9 +88,13 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const active = sessions.find(session => !session.ended_at) ?? null;
   const timerMinutes = useMemo(() => minutesByItem(sessions, serverNow), [sessions, serverNow]);
 
-  // Presence detection (opt-in): camera runs only while a focus session is open.
-  // Always on (owner, 2026-12-17): the camera starts with the focus timer, no extra button.
-  const presenceOn = true;
+  // Presence detection is optional (owner, 2026-12-17). The first Start Focus asks once and the
+  // choice is saved on this device. The row under the focus card turns it off or on at any time.
+  const [camPref, setCamPref] = useState<"unset" | "on" | "off">("unset");
+  useEffect(() => { const saved = localStorage.getItem(CAM_KEY); if (saved === "on" || saved === "off") setCamPref(saved); }, []);
+  const [askCamera, setAskCamera] = useState<{ itemId: string | null; label: string; minutes: number } | null>(null);
+  function chooseCamera(value: "on" | "off") { localStorage.setItem(CAM_KEY, value); setCamPref(value); }
+  const presenceOn = camPref === "on";
   const [presence, setPresence] = useState<{ status: PresenceStatus }>({ status: "off" });
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const activeRef = useRef(active);
@@ -129,15 +134,6 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     }).catch(() => { if (!cancelled) setPresence({ status: "error" }); });
     return () => { cancelled = true; window.clearInterval(tick); camera?.close(); };
   }, [presenceOn, activeId, refresh]);
-  const presenceLabel = {
-    off: "Presence Detection",
-    idle: "Presence Detection",
-    loading: "Starting camera…",
-    present: "At desk",
-    absent: "At desk",
-    away: "Away",
-    error: "Camera blocked · allow access",
-  }[presence.status];
 
   // Auto-stop rules live on the server; ask it once the client sees a limit pass.
   const staleChecked = useRef<string | null>(null);
@@ -201,6 +197,14 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   }
 
   function start(entry: { itemId: string | null; label: string; minutes: number }) {
+    if (camPref === "unset" && localStorage.getItem(CAM_KEY) === null) { setAskCamera(entry); return; }
+    return startNow(entry);
+  }
+  function answerCamera(value: "on" | "off") {
+    const entry = askCamera; setAskCamera(null); chooseCamera(value);
+    if (entry) void startNow(entry);
+  }
+  function startNow(entry: { itemId: string | null; label: string; minutes: number }) {
     localStorage.removeItem(BREAK_KEY); setBreakEnds(null); setConfirmItem(null);
     return run(() => startStudyTimer(entry.itemId, entry.label, Math.max(5, Math.min(720, Math.round(entry.minutes)))));
   }
@@ -251,15 +255,21 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
       </div>
     </div>
     {error && <p className="sd-error" role="alert">{error}</p>}
+    {askCamera && <div className="sd-sheet-back" role="dialog" aria-modal="true" aria-labelledby="sd-sheet-title" dir="ltr">
+      <div className="sd-sheet">
+        <span className="sd-sheet-icon" aria-hidden="true"/>
+        <strong id="sd-sheet-title">Presence Detection</strong>
+        <p>Pauses the timer when you leave your desk and resumes when you sit back down.</p>
+        <p className="sd-sheet-safe">No video is recorded or sent. It all stays on your device.</p>
+        <button type="button" className="sd-primary sd-wide" onClick={() => answerCamera("on")}>Use Camera</button>
+        <button type="button" className="sd-secondary sd-wide" onClick={() => answerCamera("off")}>Not now</button>
+      </div>
+    </div>}
 
     <div className="sd-grid">
+      <div className="sd-focus-col">
       <div className="sd-focus" dir="ltr" aria-live="polite">
         <header><strong>FOCUS MODE</strong><span dir="rtl">{active ? active.label : breakLeft ? "استراحت" : nextEntry ? nextEntry.label : freeLabel || "تایمر آزاد"}</span></header>
-        <div className="sd-presence-row">
-          <span className={`sd-presence is-${presence.status}`} role="status"><i aria-hidden="true"/>{presenceLabel}</span>
-          {presenceOn && <video ref={videoRef} className={`sd-cam${activeId ? "" : " is-idle"}`} muted playsInline aria-label="Camera preview"/>}
-        </div>
-        {presenceOn && <small className="sd-presence-note">{activeId ? "On-device only. No video is saved or sent." : "Camera starts with your focus session."}</small>}
         <div className="sd-ring">
           <svg viewBox="0 0 240 240" aria-hidden="true">
             <circle cx="120" cy="120" r={R} className="sd-ring-track"/>
@@ -294,6 +304,15 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
           <div><button type="button" className="sd-primary" disabled={busy} onClick={saveCompletion}>ثبت</button><button type="button" className="sd-secondary" onClick={() => setConfirmItem(null)}>بعداً</button></div>
         </div> : !active && breakLeft > 0 && nextEntry ? <p className="sd-next"><i/>UP NEXT <b>{nextEntry.end - nextEntry.start} min focus</b></p> : null}
         {active && <p className="sd-next"><i/>UP NEXT <b>{settings.breakMinutes} min break</b> <span>{formatClock(tehranMinutes(Date.parse(active.started_at) + (active.planned_minutes * 60 + active.paused_seconds) * 1000))}</span></p>}
+      </div>
+        <div className={`sd-camrow is-${presenceOn ? presence.status : "off"}`} dir="ltr">
+          {presenceOn && <video ref={videoRef} className={`sd-cam${activeId ? "" : " is-idle"}`} muted playsInline aria-label="Camera preview"/>}
+          <div className="sd-camrow-text">
+            <span className={`sd-presence is-${presenceOn ? presence.status : "off"}`} role="status"><i aria-hidden="true"/>Presence Detection</span>
+            <small>{!presenceOn ? "Camera off" : presence.status === "error" ? "Camera blocked · allow access" : activeId ? (presence.status === "away" ? "Away" : presence.status === "loading" ? "Starting camera…" : "Camera on") : "Starts with your focus session"}</small>
+          </div>
+          <button type="button" className="sd-cam-toggle" onClick={() => chooseCamera(presenceOn ? "off" : "on")}>{presenceOn ? "Turn off" : "Turn on"}</button>
+        </div>
       </div>
 
       <div className="sd-schedule">
