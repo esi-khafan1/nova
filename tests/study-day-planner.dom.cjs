@@ -14,6 +14,10 @@ const {createRoot}=require('react-dom/client');
    export const pauseStudyTimer=async(id)=>{globalThis.calls.push(["pause",id]);globalThis.sessions=globalThis.sessions.map(s=>({...s,paused_at:now()}));return {ok:true,data:globalThis.sessions[0]}};
    export const resumeStudyTimer=async(id)=>{globalThis.calls.push(["resume",id]);globalThis.sessions=globalThis.sessions.map(s=>({...s,paused_at:null}));return {ok:true,data:globalThis.sessions[0]}};
    export const presencePauseStudyTimer=async(id,away)=>{globalThis.calls.push(["presence",id,away]);return {ok:true,data:globalThis.sessions[0]}};
+   export const syncStudyTimer=async(events)=>{for(const e of events){
+     if(e.kind==="start"){globalThis.calls.push(["start",e.item_id,e.label,e.planned_minutes]);globalThis.sessions=[{id:e.session_id,item_id:e.item_id,label:e.label,study_day:"2026-12-16",planned_minutes:e.planned_minutes,started_at:new Date(Date.now()-60000*50).toISOString(),paused_at:null,paused_seconds:0,ended_at:null,end_reason:null,studied_seconds:3000,paused_by:null}];}
+     else{globalThis.calls.push([e.kind==="presence_pause"?"presence":e.kind,e.session_id]);globalThis.sessions=globalThis.sessions.map(s=>e.kind==="stop"?{...s,ended_at:s.paused_at??now(),paused_at:null,end_reason:"student"}:e.kind==="resume"?{...s,paused_at:null,paused_by:null}:{...s,paused_at:now(),paused_by:"student"});}
+    }return {ok:true,data:{today:"2026-12-16",server_now:now(),sessions:globalThis.sessions}}};
    export const stopStudyTimer=async(id)=>{globalThis.calls.push(["stop",id]);globalThis.sessions=globalThis.sessions.map(s=>({...s,ended_at:now(),end_reason:"student"}));return {ok:true,data:globalThis.sessions[0]}};`}));
  }}]});
  const file=path.join(process.cwd(),'virtual-study-day-planner.cjs'),m=new Module(file,module);m.filename=file;m.paths=Module._nodeModulePaths(process.cwd());m._compile(built.outputFiles[0].text,file);

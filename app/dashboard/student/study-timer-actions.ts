@@ -62,3 +62,25 @@ export async function presencePauseStudyTimer(sessionId: string, awaySeconds: nu
   const { data, error } = await supabase.rpc("study_timer_presence_pause", { target_session_id: sessionId, away_seconds: awaySeconds });
   return error ? failure(error.code) : { ok: true, data: data as TimerSession };
 }
+
+const KINDS = new Set(["start", "pause", "presence_pause", "resume", "stop"]);
+/** Offline-first timer: sends the queued events in order (migration 272). The server
+ *  clamps every event time to [last change, now] and 12 hours back, and skips replays. */
+export async function syncStudyTimer(events: unknown): Promise<TimerResult<TimerToday>> {
+  if (!Array.isArray(events) || events.length === 0 || events.length > 100) return { ok: false, error: "invalid" };
+  const clean = [];
+  for (const raw of events) {
+    const e = raw as Record<string, unknown>;
+    if (!e || typeof e !== "object" || !KINDS.has(String(e.kind)) || typeof e.session_id !== "string" || !uuid.test(e.session_id)
+      || typeof e.at !== "string" || !Number.isFinite(Date.parse(e.at))) return { ok: false, error: "invalid" };
+    if (e.kind === "start") {
+      const item = e.item_id ?? null;
+      if ((item !== null && (typeof item !== "string" || !uuid.test(item))) || !Number.isInteger(e.planned_minutes)
+        || (e.planned_minutes as number) < 5 || (e.planned_minutes as number) > 720) return { ok: false, error: "invalid" };
+      clean.push({ kind: "start", session_id: e.session_id, at: e.at, item_id: item, label: String(e.label ?? "").trim().slice(0, 160), planned_minutes: e.planned_minutes });
+    } else clean.push({ kind: e.kind, session_id: e.session_id, at: e.at });
+  }
+  const auth = await student(); if (!auth) return OFFLINE;
+  const { data, error } = await auth.supabase.rpc("study_timer_sync", { events: clean });
+  return error ? failure(error.code) : { ok: true, data: data as TimerToday };
+}

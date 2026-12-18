@@ -2,7 +2,8 @@
 import "@/app/study-day.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { togglePlanItemCompletion } from "@/app/dashboard/actions";
-import { loadStudyTimerToday, pauseStudyTimer, presencePauseStudyTimer, resumeStudyTimer, startStudyTimer, stopStudyTimer } from "@/app/dashboard/student/study-timer-actions";
+import { loadStudyTimerToday, syncStudyTimer } from "@/app/dashboard/student/study-timer-actions";
+import { MAX_SYNC_EVENTS, applyEvents, newSessionId, readQueue, writeQueue, type TimerEvent, type TimerEventKind } from "@/lib/study-timer-local";
 import { PRESENCE_SAMPLE_MS, initialTracker, observePresence } from "@/lib/study-presence";
 import {
   DEFAULT_SETTINGS, buildSchedule, formatClock, formatTimer, minutesByItem, overflowOptions, parseClock, sessionSeconds,
@@ -55,8 +56,24 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const settings = saved.settings;
   const setSettings = (patch: Partial<ScheduleSettings>) => setSaved(previous => ({ ...previous, settings: { ...previous.settings, ...patch } }));
 
-  const [sessions, setSessions] = useState<TimerSession[]>([]);
-  const [offset, setOffset] = useState(0);
+  // Offline-first timer (migration 272): actions apply on the device at once and are
+  // queued; the queue syncs silently in the background. No connection text in the UI.
+  const queueKey = `nova-study-queue:${studentId}`;
+  const [serverSessions, setServerSessions] = useState<TimerSession[]>([]);
+  const [queue, setQueue] = useState<TimerEvent[]>([]);
+  const queueRef = useRef<TimerEvent[]>([]);
+  const setQueued = useCallback((next: TimerEvent[]) => { queueRef.current = next; writeQueue(queueKey, next); setQueue(next); }, [queueKey]);
+  // Trusted clock: last server time plus a monotonic counter, so changing the
+  // phone's clock does not move the timer (the server clamps event times too).
+  const OFFSET_KEY = "nova-study-clock";
+  const clockRef = useRef<{ server: number; perf: number } | null>(null);
+  const clockNow = useCallback(() => {
+    if (!clockRef.current) {
+      const stored = Number(typeof localStorage === "undefined" ? NaN : localStorage.getItem(OFFSET_KEY));
+      clockRef.current = { server: Date.now() + (Number.isFinite(stored) ? stored : 0), perf: performance.now() };
+    }
+    return clockRef.current.server + (performance.now() - clockRef.current.perf);
+  }, []);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,27 +83,61 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const [freeLength, setFreeLength] = useState(45);
   const [showSettings, setShowSettings] = useState(false);
 
-  const refresh = useCallback(async () => {
-    let result: Awaited<ReturnType<typeof loadStudyTimerToday>>;
-    try { result = await loadStudyTimerToday(); } catch { result = { ok: false, error: "offline" }; }
-    // Keep the last known sessions on a failed poll: the timer keeps ticking and the next poll catches up.
-    // Offline: silent (owner, 2026-12-18: no connection text in the UI); keep the last state.
-    if (!result.ok) { if (result.error !== "offline") setError("وضعیت تایمر دریافت نشد؛ صفحه را تازه‌سازی کن."); return; }
-    setError(null);
-    setOffset(Date.parse(result.data.server_now) - Date.now());
-    setSessions(result.data.sessions ?? []);
+  const syncing = useRef(false);
+  const accept = useCallback((data: { server_now: string; sessions: TimerSession[] }) => {
+    const server = Date.parse(data.server_now);
+    if (Number.isFinite(server)) {
+      clockRef.current = { server, perf: performance.now() };
+      try { localStorage.setItem(OFFSET_KEY, String(server - Date.now())); } catch { /* blocked storage */ }
+    }
+    setServerSessions(data.sessions ?? []);
   }, []);
+  // Sends the queue when there is one, otherwise reads today's sessions. Offline: silent, retried later.
+  const refresh = useCallback(async () => {
+    if (syncing.current) return;
+    syncing.current = true;
+    try {
+      const batch = queueRef.current.slice(0, MAX_SYNC_EVENTS);
+      if (batch.length) {
+        let result: Awaited<ReturnType<typeof syncStudyTimer>>;
+        try { result = await syncStudyTimer(batch); } catch { return; }
+        if (!result.ok && result.error === "offline") return;
+        setQueued(queueRef.current.slice(batch.length));
+        if (!result.ok) {
+          setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
+        } else { setError(null); accept(result.data); }
+        if (!result.ok || queueRef.current.length) { syncing.current = false; await refresh(); }
+        return;
+      }
+      let result: Awaited<ReturnType<typeof loadStudyTimerToday>>;
+      try { result = await loadStudyTimerToday(); } catch { return; }
+      if (!result.ok) { if (result.error !== "offline") setError("وضعیت تایمر دریافت نشد؛ صفحه را تازه‌سازی کن."); return; }
+      if (queueRef.current.length) return; // an action happened meanwhile; its sync brings fresh data
+      setError(null); accept(result.data);
+    } finally { syncing.current = false; }
+  }, [accept, setQueued]);
   useEffect(() => {
+    const saved = readQueue(queueKey);
+    if (saved.length) { queueRef.current = saved; setQueue(saved); }
     refresh();
     const stored = Number(localStorage.getItem(BREAK_KEY));
     if (stored > Date.now()) setBreakEnds(stored);
     const poll = window.setInterval(refresh, 60_000);
+    const retry = window.setInterval(() => { if (queueRef.current.length) refresh(); }, 15_000);
     const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    const onOnline = () => { refresh(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { window.clearInterval(poll); document.removeEventListener("visibilitychange", onVisible); };
-  }, [refresh]);
+    window.addEventListener("online", onOnline);
+    return () => { window.clearInterval(poll); window.clearInterval(retry); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("online", onOnline); };
+  }, [refresh, queueKey]);
   useEffect(() => { const tick = window.setInterval(() => setNowMs(Date.now()), 1000); return () => window.clearInterval(tick); }, []);
-  const serverNow = nowMs + offset;
+  const serverNow = useMemo(() => clockNow(), [nowMs, queue, serverSessions, clockNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sessions = useMemo(() => applyEvents(serverSessions, queue, today), [serverSessions, queue, today]);
+  /** Records one timer action on the device now and syncs it in the background. */
+  const record = useCallback((kind: TimerEventKind, sessionId: string, extra?: Partial<TimerEvent>, at = clockNow()) => {
+    setQueued([...queueRef.current, { kind, session_id: sessionId, at: new Date(at).toISOString(), ...extra }]);
+    void refresh();
+  }, [clockNow, refresh, setQueued]);
 
   const active = sessions.find(session => !session.ended_at) ?? null;
   const timerMinutes = useMemo(() => minutesByItem(sessions, serverNow), [sessions, serverNow]);
@@ -101,6 +152,8 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const [presence, setPresence] = useState<{ status: PresenceStatus }>({ status: "off" });
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const activeRef = useRef(active);
+  const recordRef = useRef(record);
+  recordRef.current = record;
   activeRef.current = active;
   const activeId = active?.id ?? null;
   useEffect(() => {
@@ -110,36 +163,29 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     let camera: { seen(): boolean; close(): void } | null = null;
     let tick: number | undefined;
     let tracker = initialTracker();
-    let sending = false;
     setPresence({ status: "loading" });
     import("@/lib/presence-camera").then(({ openPresenceCamera }) => openPresenceCamera(videoRef.current!)).then(opened => {
       if (cancelled) { opened.close(); return; }
       camera = opened;
       tick = window.setInterval(async () => {
         const session = activeRef.current;
-        if (!camera || !session || sending) return;
+        if (!camera || !session) return;
         let seen: boolean;
         try { seen = camera.seen(); } catch { setPresence({ status: "error" }); window.clearInterval(tick); return; }
         const now = Date.now();
         const result = observePresence(tracker, seen, now);
         tracker = result.state;
+        // Applied on the device at once; the queue syncs on its own.
         if (result.event.type === "away" && !session.paused_at) {
-          sending = true;
-          // A pause or resume that did not reach the server is retried on the next sample.
-          let ok = false;
-          try { ok = (await presencePauseStudyTimer(session.id, result.event.awaySeconds)).ok; if (ok) await refresh(); } catch { /* offline */ } finally { sending = false; }
-          if (!ok) tracker = { ...tracker, away: false, absentSince: null };
+          recordRef.current("presence_pause", session.id, undefined, clockNow() - result.event.awaySeconds * 1000);
         } else if (result.event.type === "back" && session.paused_by === "presence") {
-          sending = true;
-          let ok = false;
-          try { ok = (await resumeStudyTimer(session.id)).ok; if (ok) await refresh(); } catch { /* offline */ } finally { sending = false; }
-          if (!ok) tracker = { ...tracker, away: true, presentSince: null };
+          recordRef.current("resume", session.id);
         }
         setPresence(previous => { const status = tracker.away ? "away" : "present"; return previous.status === status ? previous : { status }; });
       }, PRESENCE_SAMPLE_MS);
     }).catch(() => { if (!cancelled) setPresence({ status: "error" }); });
     return () => { cancelled = true; window.clearInterval(tick); camera?.close(); };
-  }, [presenceOn, activeId, refresh]);
+  }, [presenceOn, activeId, clockNow]);
 
   // Auto-stop rules live on the server; ask it once the client sees a limit pass.
   const staleChecked = useRef<string | null>(null);
@@ -190,19 +236,6 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const studiedToday = Math.round(sessions.reduce((sum, session) => sum + sessionSeconds(session, serverNow), 0) / 60);
   const doneCount = items.filter(item => done.has(item.id)).length;
 
-  async function run<T>(action: () => Promise<{ ok: boolean; error?: string; data?: T }>) {
-    setBusy(true);
-    try {
-      let result: { ok: boolean; error?: string; data?: T };
-      try { result = await action(); } catch { result = { ok: false, error: "failed" }; }
-      if (!result.ok) {
-        setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
-      }
-      await refresh();
-      return result;
-    } finally { setBusy(false); }
-  }
-
   function start(entry: { itemId: string | null; label: string; minutes: number }) {
     if (camPref === "unset" && localStorage.getItem(CAM_KEY) === null) { setAskCamera(entry); return; }
     return startNow(entry);
@@ -213,17 +246,16 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   }
   function startNow(entry: { itemId: string | null; label: string; minutes: number }) {
     localStorage.removeItem(BREAK_KEY); setBreakEnds(null); setConfirmItem(null);
-    return run(() => startStudyTimer(entry.itemId, entry.label, Math.max(5, Math.min(720, Math.round(entry.minutes)))));
+    setError(null);
+    record("start", newSessionId(), { item_id: entry.itemId, label: entry.label, planned_minutes: Math.max(5, Math.min(720, Math.round(entry.minutes))) });
   }
-  async function stop() {
+  function stop() {
     if (!active) return;
     const itemId = active.item_id;
-    const result = await run(() => stopStudyTimer(active.id));
-    if (result.ok) {
-      const ends = Date.now() + settings.breakMinutes * 60_000;
-      localStorage.setItem(BREAK_KEY, String(ends)); setBreakEnds(ends);
-      if (itemId && !done.has(itemId)) setConfirmItem(itemId);
-    }
+    record("stop", active.id);
+    const ends = Date.now() + settings.breakMinutes * 60_000;
+    localStorage.setItem(BREAK_KEY, String(ends)); setBreakEnds(ends);
+    if (itemId && !done.has(itemId)) setConfirmItem(itemId);
   }
 
   const confirmTarget = confirmItem ? items.find(item => item.id === confirmItem) : undefined;
@@ -291,8 +323,8 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
 
         {active ? <div className="sd-actions">
           {active.paused_at
-            ? <button type="button" className="sd-secondary" disabled={busy} onClick={() => run(() => resumeStudyTimer(active.id))}>Resume</button>
-            : <button type="button" className="sd-secondary" disabled={busy} onClick={() => run(() => pauseStudyTimer(active.id))}>Pause</button>}
+            ? <button type="button" className="sd-secondary" disabled={busy} onClick={() => record("resume", active.id)}>Resume</button>
+            : <button type="button" className="sd-secondary" disabled={busy} onClick={() => record("pause", active.id)}>Pause</button>}
           <button type="button" className="sd-primary" disabled={busy} onClick={stop}>End Part</button>
         </div> : breakLeft ? <div className="sd-actions">
           <button type="button" className="sd-secondary" onClick={() => { localStorage.removeItem(BREAK_KEY); setBreakEnds(null); }}>Skip Break</button>
