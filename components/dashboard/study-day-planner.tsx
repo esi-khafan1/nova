@@ -135,7 +135,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
           try { ok = (await resumeStudyTimer(session.id)).ok; if (ok) await refresh(); } catch { /* offline */ } finally { sending = false; }
           if (!ok) tracker = { ...tracker, away: true, presentSince: null };
         }
-        setPresence(previous => { const status = tracker.away ? "away" : tracker.seated ? "present" : "absent"; return previous.status === status ? previous : { status }; });
+        setPresence(previous => { const status = tracker.away ? "away" : "present"; return previous.status === status ? previous : { status }; });
       }, PRESENCE_SAMPLE_MS);
     }).catch(() => { if (!cancelled) setPresence({ status: "error" }); });
     return () => { cancelled = true; window.clearInterval(tick); camera?.close(); };
