@@ -67,7 +67,8 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const [showSettings, setShowSettings] = useState(false);
 
   const refresh = useCallback(async () => {
-    const result = await loadStudyTimerToday();
+    let result: Awaited<ReturnType<typeof loadStudyTimerToday>>;
+    try { result = await loadStudyTimerToday(); } catch { setError("اتصال برقرار نشد؛ تایمر روی سرور ادامه دارد."); return; }
     if (!result.ok) { setError("وضعیت تایمر دریافت نشد؛ صفحه را تازه‌سازی کن."); return; }
     setError(null);
     setOffset(Date.parse(result.data.server_now) - Date.now());
@@ -122,14 +123,12 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
         tracker = result.state;
         if (result.event.type === "away" && !session.paused_at) {
           sending = true;
-          await presencePauseStudyTimer(session.id, result.event.awaySeconds).finally(() => { sending = false; });
-          await refresh();
+          try { await presencePauseStudyTimer(session.id, result.event.awaySeconds); await refresh(); } catch { /* network: next sample retries */ } finally { sending = false; }
         } else if (result.event.type === "back" && session.paused_by === "presence") {
           sending = true;
-          await resumeStudyTimer(session.id).finally(() => { sending = false; });
-          await refresh();
+          try { await resumeStudyTimer(session.id); await refresh(); } catch { /* network: next sample retries */ } finally { sending = false; }
         }
-        setPresence(previous => { const status = tracker.away ? "away" : "present"; return previous.status === status ? previous : { status }; });
+        setPresence(previous => { const status = tracker.away ? "away" : tracker.seated ? "present" : "absent"; return previous.status === status ? previous : { status }; });
       }, PRESENCE_SAMPLE_MS);
     }).catch(() => { if (!cancelled) setPresence({ status: "error" }); });
     return () => { cancelled = true; window.clearInterval(tick); camera?.close(); };
@@ -187,7 +186,8 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   async function run<T>(action: () => Promise<{ ok: boolean; error?: string; data?: T }>) {
     setBusy(true);
     try {
-      const result = await action();
+      let result: { ok: boolean; error?: string; data?: T };
+      try { result = await action(); } catch { result = { ok: false, error: "failed" }; }
       if (!result.ok) {
         setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
       }
@@ -226,7 +226,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     const minutes = Math.max(1, Math.min(1440, timerMinutes.get(confirmTarget.id) ?? 0));
     const count = confirmTarget.activity_type === "practice_tests" && /^\d+$/.test(testCount) ? Math.min(5000, Math.max(1, Number(testCount))) : null;
     setBusy(true);
-    const result = await togglePlanItemCompletion(confirmTarget.id, true, count, minutes).finally(() => setBusy(false));
+    const result = await togglePlanItemCompletion(confirmTarget.id, true, count, minutes).catch(() => null).finally(() => setBusy(false));
     if (result?.ok) { onProgressSaved?.(confirmTarget.id, true, count, minutes); setConfirmItem(null); setTestCount(""); }
     else setError("ثبت انجام باکس انجام نشد؛ دوباره امتحان کن.");
   }
@@ -309,7 +309,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
           {presenceOn && <video ref={videoRef} className={`sd-cam${activeId ? "" : " is-idle"}`} muted playsInline aria-label="Camera preview"/>}
           <div className="sd-camrow-text">
             <span className={`sd-presence is-${presenceOn ? presence.status : "off"}`} role="status"><i aria-hidden="true"/>Presence Detection</span>
-            <small>{!presenceOn ? "Camera off" : presence.status === "error" ? "Camera blocked · allow access" : activeId ? (presence.status === "away" ? "Away" : presence.status === "loading" ? "Starting camera…" : "Camera on") : "Starts with your focus session"}</small>
+            <small>{!presenceOn ? "Camera off" : presence.status === "error" ? "Camera blocked · allow access" : activeId ? (presence.status === "away" ? "Away" : presence.status === "loading" ? "Starting camera…" : presence.status === "absent" ? "Looking for you…" : "Camera on") : "Starts with your focus session"}</small>
           </div>
           <button type="button" className="sd-cam-toggle" onClick={() => chooseCamera(presenceOn ? "off" : "on")}>{presenceOn ? "Turn off" : "Turn on"}</button>
         </div>

@@ -5,6 +5,8 @@ const file=path.join(process.cwd(),'virtual-study-presence.cjs'),m=new Module(fi
 const {initialTracker,observePresence}=m.exports;
 let s=initialTracker();
 const feed=(seen,t)=>{const r=observePresence(s,seen,t);s=r.state;return r.event;};
+for(let t=-5000;t<0;t+=200)assert.equal(feed(false,t).type,'none','No face yet (phone flat / camera aimed away): never pauses.');
+assert.equal(s.seated,false);
 assert.equal(feed(true,0).type,'none');
 assert.equal(feed(false,200).type,'none','One missed frame is ignored.');
 assert.equal(feed(true,400).type,'none');assert.equal(feed(true,600).type,'none');assert.equal(feed(true,800).type,'none');
@@ -16,5 +18,5 @@ assert.equal(feed(false,1800).type,'none','Away fires once.');
 assert.equal(feed(true,2000).type,'none');
 assert.equal(feed(true,2200).type,'none');
 assert.equal(feed(true,2400).type,'back','Seen for 0.4 s resumes.');
-s=initialTracker();feed(false,0);assert.deepEqual(feed(false,60000),{type:'away',awaySeconds:10},'Back-dating capped at 10 s.');
+s=initialTracker();feed(true,-1000);feed(true,-500);feed(false,0);assert.deepEqual(feed(false,60000),{type:'away',awaySeconds:10},'Back-dating capped at 10 s.');
 console.log('study-presence: ok');

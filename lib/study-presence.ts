@@ -11,8 +11,11 @@ export const MAX_AWAY_BACKDATE_SECONDS = 10;
 /** How often the camera frame is checked (ms). */
 export const PRESENCE_SAMPLE_MS = 200;
 
-export type PresenceTracker = { absentSince: number | null; presentSince: number | null; away: boolean };
-export const initialTracker = (): PresenceTracker => ({ absentSince: null, presentSince: null, away: false });
+/** seated: a face has been seen steadily at least once this session. Until then an
+ *  empty frame never pauses (a phone lying flat or a camera aimed away must not stop
+ *  the timer the moment it starts; 2026-12-18 student report). */
+export type PresenceTracker = { absentSince: number | null; presentSince: number | null; away: boolean; seated: boolean };
+export const initialTracker = (): PresenceTracker => ({ absentSince: null, presentSince: null, away: false, seated: false });
 
 export type PresenceEvent = { type: "none" } | { type: "away"; awaySeconds: number } | { type: "back" };
 
@@ -24,11 +27,13 @@ export function observePresence(state: PresenceTracker, seen: boolean, at: numbe
   if (seen) {
     const presentSince = state.presentSince ?? at;
     const steady = at - presentSince >= BACK_AFTER_SECONDS * 1000;
-    if (state.away && steady) return { state: { absentSince: null, presentSince, away: false }, event: { type: "back" } };
-    return { state: { absentSince: steady ? null : state.absentSince, presentSince, away: state.away }, event: { type: "none" } };
+    const seated = state.seated || steady;
+    if (state.away && steady) return { state: { absentSince: null, presentSince, away: false, seated }, event: { type: "back" } };
+    return { state: { absentSince: steady ? null : state.absentSince, presentSince, away: state.away, seated }, event: { type: "none" } };
   }
+  if (!state.seated) return { state: { ...state, absentSince: null, presentSince: null }, event: { type: "none" } };
   const absentSince = state.absentSince ?? at;
-  const next = { absentSince, presentSince: null, away: state.away };
+  const next = { absentSince, presentSince: null, away: state.away, seated: true };
   if (!state.away && at - absentSince >= AWAY_AFTER_SECONDS * 1000) {
     const awaySeconds = Math.min(MAX_AWAY_BACKDATE_SECONDS, Math.ceil((at - absentSince) / 1000));
     return { state: { ...next, away: true }, event: { type: "away", awaySeconds } };
