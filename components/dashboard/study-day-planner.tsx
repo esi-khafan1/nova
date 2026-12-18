@@ -70,7 +70,8 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     let result: Awaited<ReturnType<typeof loadStudyTimerToday>>;
     try { result = await loadStudyTimerToday(); } catch { result = { ok: false, error: "offline" }; }
     // Keep the last known sessions on a failed poll: the timer keeps ticking and the next poll catches up.
-    if (!result.ok) { setError(result.error === "offline" ? "اتصال ضعیف است؛ تایمر ادامه دارد و خودکار دوباره وصل می‌شود." : "وضعیت تایمر دریافت نشد؛ چند لحظهٔ دیگر خودکار دوباره تلاش می‌کنم."); return; }
+    // Offline: silent (owner, 2026-12-18: no connection text in the UI); keep the last state.
+    if (!result.ok) { if (result.error !== "offline") setError("وضعیت تایمر دریافت نشد؛ صفحه را تازه‌سازی کن."); return; }
     setError(null);
     setOffset(Date.parse(result.data.server_now) - Date.now());
     setSessions(result.data.sessions ?? []);
@@ -195,7 +196,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
       let result: { ok: boolean; error?: string; data?: T };
       try { result = await action(); } catch { result = { ok: false, error: "failed" }; }
       if (!result.ok) {
-        setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : result.error === "offline" ? "اتصال ضعیف است؛ دوباره بزن." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
+        setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
       }
       await refresh();
       return result;
@@ -315,7 +316,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
           {presenceOn && <video ref={videoRef} className={`sd-cam${activeId ? "" : " is-idle"}`} muted playsInline aria-label="Camera preview"/>}
           <div className="sd-camrow-text">
             <span className={`sd-presence is-${presenceOn ? presence.status : "off"}`} role="status"><i aria-hidden="true"/>Presence Detection</span>
-            <small>{!presenceOn ? "Camera off" : presence.status === "error" ? "Camera blocked · allow access" : activeId ? (presence.status === "away" ? "Away" : presence.status === "loading" ? "Starting camera…" : presence.status === "absent" ? "Looking for you…" : "Camera on") : "Starts with your focus session"}</small>
+            <small>{!presenceOn ? "Camera off" : presence.status === "error" ? "Camera blocked · allow access" : activeId ? (presence.status === "away" ? "Away" : presence.status === "loading" ? "Starting camera…" : "Camera on") : "Starts with your focus session"}</small>
           </div>
           <button type="button" className="sd-cam-toggle" onClick={() => chooseCamera(presenceOn ? "off" : "on")}>{presenceOn ? "Turn off" : "Turn on"}</button>
         </div>
