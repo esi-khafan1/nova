@@ -81,7 +81,7 @@ assert.match(sql, /study_sessions_one_active_idx[^;]+where ended_at is null/);
 assert.doesNotMatch(sql, /\bdelete\s+from\b/i, 'The timer never deletes data.');
 assert.ok(fs.existsSync('supabase/rollbacks/267_study_timer_sessions.rollback.sql'));
 const panel = fs.readFileSync('components/dashboard/student-planning-panel.tsx', 'utf8');
-assert.match(panel, /audience==="student"&&studentId&&date===today&&<StudyDayBoundary><StudyDayPlanner/, 'Only the student sees the planner, only for today.');
+assert.match(panel, /audience==="student"&&studentId&&date===today&&<StudyDayPlanner/, 'Only the student sees the planner, only for today.');
 const planner = fs.readFileSync('components/dashboard/study-day-planner.tsx', 'utf8');
 assert.match(planner, /togglePlanItemCompletion\(confirmTarget\.id, true/, 'Completion is saved only from the confirm step.');
 assert.doesNotMatch(planner, /#(?:6b7280|9ca3af|d1d5db|e5e7eb|4b5563|374151|808080|999|ccc)\b/i);

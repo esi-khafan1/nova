@@ -68,8 +68,9 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
 
   const refresh = useCallback(async () => {
     let result: Awaited<ReturnType<typeof loadStudyTimerToday>>;
-    try { result = await loadStudyTimerToday(); } catch { setError("اتصال برقرار نشد؛ تایمر روی سرور ادامه دارد."); return; }
-    if (!result.ok) { setError("وضعیت تایمر دریافت نشد؛ صفحه را تازه‌سازی کن."); return; }
+    try { result = await loadStudyTimerToday(); } catch { result = { ok: false, error: "offline" }; }
+    // Keep the last known sessions on a failed poll: the timer keeps ticking and the next poll catches up.
+    if (!result.ok) { setError(result.error === "offline" ? "اتصال ضعیف است؛ تایمر ادامه دارد و خودکار دوباره وصل می‌شود." : "وضعیت تایمر دریافت نشد؛ چند لحظهٔ دیگر خودکار دوباره تلاش می‌کنم."); return; }
     setError(null);
     setOffset(Date.parse(result.data.server_now) - Date.now());
     setSessions(result.data.sessions ?? []);
@@ -123,10 +124,15 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
         tracker = result.state;
         if (result.event.type === "away" && !session.paused_at) {
           sending = true;
-          try { await presencePauseStudyTimer(session.id, result.event.awaySeconds); await refresh(); } catch { /* network: next sample retries */ } finally { sending = false; }
+          // A pause or resume that did not reach the server is retried on the next sample.
+          let ok = false;
+          try { ok = (await presencePauseStudyTimer(session.id, result.event.awaySeconds)).ok; if (ok) await refresh(); } catch { /* offline */ } finally { sending = false; }
+          if (!ok) tracker = { ...tracker, away: false, absentSince: null };
         } else if (result.event.type === "back" && session.paused_by === "presence") {
           sending = true;
-          try { await resumeStudyTimer(session.id); await refresh(); } catch { /* network: next sample retries */ } finally { sending = false; }
+          let ok = false;
+          try { ok = (await resumeStudyTimer(session.id)).ok; if (ok) await refresh(); } catch { /* offline */ } finally { sending = false; }
+          if (!ok) tracker = { ...tracker, away: true, presentSince: null };
         }
         setPresence(previous => { const status = tracker.away ? "away" : tracker.seated ? "present" : "absent"; return previous.status === status ? previous : { status }; });
       }, PRESENCE_SAMPLE_MS);
@@ -189,7 +195,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
       let result: { ok: boolean; error?: string; data?: T };
       try { result = await action(); } catch { result = { ok: false, error: "failed" }; }
       if (!result.ok) {
-        setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
+        setError(result.error === "busy" ? "یک تایمر دیگر روشن است؛ اول آن را تمام کن." : result.error === "denied" ? "این باکس برای امروز قابل ثبت نیست." : result.error === "offline" ? "اتصال ضعیف است؛ دوباره بزن." : "ثبت تایمر انجام نشد؛ دوباره امتحان کن.");
       }
       await refresh();
       return result;

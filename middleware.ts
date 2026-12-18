@@ -35,7 +35,11 @@ export async function middleware(request: NextRequest) {
     response.headers.set("Server-Timing", `auth_claims;dur=${Math.round(performance.now() - started)}`);
   }
   const authenticated = !error && Boolean(data?.claims?.sub);
-  if (!authenticated && request.nextUrl.pathname.startsWith("/dashboard/student")) {
+  // A dropped link to Supabase is not a sign-out: let the request through. Pages and
+  // actions still run their own fresh getUser + RLS checks (2026-12-18: timer actions
+  // were bounced to /auth during AuthRetryableFetchError bursts).
+  const unreachable = error?.name === "AuthRetryableFetchError" || (error as { status?: number } | null)?.status === 0;
+  if (!authenticated && !unreachable && request.nextUrl.pathname.startsWith("/dashboard/student")) {
     const signIn = new URL("/auth", request.url);
     signIn.searchParams.set("mode", "signin");
     signIn.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
