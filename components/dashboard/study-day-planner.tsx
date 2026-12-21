@@ -11,6 +11,7 @@ import {
 } from "@/lib/study-day-schedule";
 import type { StudyCompletion, StudyItem } from "@/lib/student-planning";
 import type { StudentPlanExam } from "@/lib/student-plan-exams";
+import { otherDayHeading, otherDayPill, type OtherDay } from "@/lib/study-other-days";
 
 const fa = (value: number) => value.toLocaleString("fa-IR");
 const faClock = (minutes: number) => formatClock(minutes).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
@@ -38,8 +39,9 @@ function readSaved(key: string): Saved {
   return { settings: DEFAULT_SETTINGS, anchor: null };
 }
 
-export function StudyDayPlanner({ items, done, exams, dailyExams, routines, studentId, today, onProgressSaved }: {
+export function StudyDayPlanner({ items, done, exams, dailyExams, routines, studentId, today, otherDays = [], onProgressSaved }: {
   items: StudyItem[];
+  otherDays?: OtherDay[];
   done: Map<string, StudyCompletion>;
   exams: StudentPlanExam[];
   dailyExams: StudentPlanExam[];
@@ -80,6 +82,8 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const [breakEnds, setBreakEnds] = useState<number | null>(null);
   const [confirmItem, setConfirmItem] = useState<string | null>(null);
   const [freeLabel, setFreeLabel] = useState("");
+  const [showOther, setShowOther] = useState(false);
+  const [otherTab, setOtherTab] = useState<"before" | "after">("before");
   const [freeLength, setFreeLength] = useState(45);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -258,7 +262,18 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
     if (itemId && !done.has(itemId)) setConfirmItem(itemId);
   }
 
-  const confirmTarget = confirmItem ? items.find(item => item.id === confirmItem) : undefined;
+  // Boxes of other days (migration 274): the timer may run on them; today stays the default.
+  const otherDayOf = useMemo(() => {
+    const map = new Map<string, OtherDay>();
+    for (const day of otherDays) for (const item of day.items) map.set(item.id, day);
+    return map;
+  }, [otherDays]);
+  const activeOtherDay = active?.item_id ? otherDayOf.get(active.item_id) : undefined;
+  const shownOtherDays = otherDays.filter(day => otherTab === "before" ? day.offset < 0 : day.offset > 0)
+    .sort((a, b) => otherTab === "before" ? b.offset - a.offset : a.offset - b.offset);
+  const itemLabel = (item: StudyItem) => item.chapter ? `${item.subject}، ${item.chapter}` : item.subject;
+
+  const confirmTarget = confirmItem ? items.find(item => item.id === confirmItem) ?? otherDays.flatMap(day => day.items).find(item => item.id === confirmItem) : undefined;
   const [testCount, setTestCount] = useState("");
   async function saveCompletion() {
     if (!confirmTarget) return;
@@ -309,6 +324,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
       <div className="sd-focus-col">
       <div className="sd-focus" dir="ltr" aria-live="polite">
         <header><strong>FOCUS MODE</strong><span dir="rtl">{active ? active.label : breakLeft ? "استراحت" : nextEntry ? nextEntry.label : freeLabel || "تایمر آزاد"}</span></header>
+        {activeOtherDay && <span className="sd-from" dir="rtl">{otherDayPill(activeOtherDay)}</span>}
         <div className="sd-ring">
           <svg viewBox="0 0 240 240" aria-hidden="true">
             <circle cx="120" cy="120" r={R} className="sd-ring-track"/>
@@ -400,6 +416,26 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
             </li>;
           })}
         </ol>
+        {otherDays.length > 0 && <div className="sd-other">
+          <button type="button" className="sd-other-toggle" aria-expanded={showOther} onClick={() => setShowOther(value => !value)}>باکس‌های روزهای دیگر<i aria-hidden="true"/></button>
+          {showOther && <>
+            <div className="sd-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={otherTab === "before"} onClick={() => setOtherTab("before")}>روزهای قبل</button>
+              <button type="button" role="tab" aria-selected={otherTab === "after"} onClick={() => setOtherTab("after")}>روزهای بعد</button>
+            </div>
+            {shownOtherDays.length ? shownOtherDays.map(day => <div key={day.date} className="sd-other-day">
+              <h5>{otherDayHeading(day)}</h5>
+              <ol className="sd-list">{day.items.map((item, index) => {
+                const running = active?.item_id === item.id;
+                return <li key={item.id} className={`sd-row is-study tone-${tones[index % tones.length]}${running ? " is-running" : ""}`}>
+                  <div><strong>{itemLabel(item)}</strong><small>{fa(item.duration_minutes)} دقیقه{day.offset < 0 ? " · انجام نشده" : ""}</small></div>
+                  {running ? <span className="sd-badge is-live">در حال مطالعه</span> : null}
+                  {!active && <button type="button" className="sd-start" disabled={busy} onClick={() => start({ itemId: item.id, label: itemLabel(item), minutes: Math.min(item.duration_minutes, settings.partMax) })}>شروع</button>}
+                </li>;
+              })}</ol>
+            </div>) : <p className="sd-empty">باکسی برای این روزها نیست.</p>}
+          </>}
+        </div>}
         {doneCount > 0 && <p className="sd-done-note">{fa(doneCount)} باکسِ انجام‌شده قفل است و دوباره چیده نمی‌شود.</p>}
       </div>
     </div>

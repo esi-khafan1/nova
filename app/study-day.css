@@ -110,3 +110,15 @@
  .sd-row.is-study{padding-inline-start:20px}
  .sd-row time{order:-1;width:100%;text-align:start}
 }
+
+/* Boxes of other days (2026-12-21, migration 274). Today stays the default view. */
+.sd-other{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.sd-other-toggle{position:relative;width:100%;min-height:44px;padding:10px 44px;border-radius:12px;border:1.5px solid var(--sd-blue);background:var(--sd-ice);color:var(--sd-blue);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.sd-other-toggle i{position:absolute;inset-inline-end:16px;top:50%;width:8px;height:8px;border-right:2px solid var(--sd-blue);border-bottom:2px solid var(--sd-blue);transform:translateY(-70%) rotate(45deg);transition:transform .2s}
+.sd-other-toggle[aria-expanded="true"] i{transform:translateY(-30%) rotate(-135deg)}
+.sd-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--sd-ice)}
+.sd-tabs button{min-height:36px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--sd-blue);font:inherit;font-size:13px;cursor:pointer}
+.sd-tabs button[aria-selected="true"]{background:#fff;border-color:var(--sd-line);color:var(--sd-ink);font-weight:700}
+.sd-other-day{display:flex;flex-direction:column;gap:8px}
+.sd-other-day h5{margin:4px 0 0;font-size:13px;color:var(--sd-blue)}
+.sd-from{align-self:flex-end;margin-top:-12px;padding:3px 12px;border-radius:999px;background:#24497a;color:#ffd9b8;font-size:12px;font-weight:700}
