@@ -163,3 +163,19 @@
 .counselor-portal .planner-editor .plan-review-actions{display:flex;flex:2 1 180px;flex-wrap:wrap;gap:5px 10px;padding-bottom:7px}
 .counselor-portal .planner-editor .plan-review-actions label{display:inline-flex;align-items:center;gap:4px;width:auto;font-size:11px;line-height:1.5}
 .counselor-portal .planner-editor .plan-review-actions input{width:16px;min-height:16px;height:16px;padding:0;flex:none}
+
+/* Exam PDFs before the exam (2026-12-21). */
+.cp-exam-pdfs{display:grid;gap:16px}
+.counselor-portal .cp-exam-pdf-card{margin-bottom:0}
+.cp-exam-pdf-card header{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:16px}
+.cp-exam-pdf-card h2{font-size:18px;margin:0 0 8px;color:#15324f}
+.cp-exam-pdf-card header p{margin:0;color:#496582;font-size:14px}
+.cp-exam-pdf-when{flex:none;background:#eef5ff;color:#1e5faf;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.cp-exam-pdf-card ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.cp-exam-pdf-card li{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#eef5ff;border-radius:10px;padding:10px 14px}
+.cp-exam-pdf-card li div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;min-width:0}
+.cp-exam-pdf-card li strong{color:#15324f;font-size:15px}
+.cp-exam-pdf-card li span{color:#496582;font-size:14px}
+.cp-exam-pdf-download{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:8px;background:#ff7a18;color:#fff!important;font-weight:700;font-size:14px;text-decoration:none}
+.cp-exam-pdf-download:hover{background:#e86a0c}
+@media(max-width:600px){.cp-exam-pdf-card li div{flex-direction:column;gap:4px}}

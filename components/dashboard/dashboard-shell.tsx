@@ -109,6 +109,11 @@ export function DashboardShell({
             icon: "exam" as const,
           },
           {
+            href: "/dashboard/counselor/exam-pdfs",
+            label: "PDF آزمون‌ها",
+            icon: "exam" as const,
+          },
+          {
             href: "/dashboard/counselor/content",
             label: "استودیوی محتوا",
             icon: "content" as const,
