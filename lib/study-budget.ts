@@ -11,6 +11,8 @@ export type BudgetEntry = {
   actual_minutes: number; actual_tests: number;
   /** Optional counselor note (توضیحات) shown to the student under the row. */
   note?: string | null;
+  /** Optional course (دوره) the student follows for this subject row (migration 278). */
+  course?: string | null;
   /** Cumulative minutes/tests at each day of the month that has a tick (from study_budget_get). */
   daily?: BudgetDailyPoint[];
 };
@@ -21,6 +23,8 @@ export type BudgetCatalogSubject = { subject: string; grade: number; chapters: s
 export const budgetMaxMonths = 16;
 export const budgetMaxDays = 450;
 export const budgetNoteMax = 500;
+/** Courses a subject row may name; mirrored in the DB check of migration 278. */
+export const budgetCourses = ["سالیانه شروع از مرداد", "سالیانه شروع از مهر", "بیگ بنگ", "دوره CPR", "فینیتو", "نهایی", "مینی سالیانه", "مرور سریع"] as const;
 /** A grade-12 biology row whose only chapter is this is shown as its own subject («زیست جانوری»). */
 export const janevariChapter = "زیست جانوری";
 export const isJanevariRow = (entry: Pick<BudgetEntry, "chapters">) => entry.chapters.length === 1 && entry.chapters[0] === janevariChapter;

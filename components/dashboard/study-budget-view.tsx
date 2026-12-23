@@ -34,7 +34,7 @@ function EntryCard({ entry, canTick, onTick, busy, chart }: { entry: BudgetEntry
   ];
   return <article className="sb-card">
     <div className="sb-card-head">
-      <h4>{entry.kind === "review" ? entry.title : isJanevariRow(entry) ? janevariChapter : subject}{(entry.kind === "review" || isJanevariRow(entry)) && <small>{subject}</small>}</h4>
+      <h4>{entry.kind === "review" ? entry.title : isJanevariRow(entry) ? janevariChapter : subject}{(entry.kind === "review" || isJanevariRow(entry)) && <small>{subject}</small>}{entry.kind === "subject" && entry.course && <span className="sb-course-chip">دوره: {entry.course}</span>}</h4>
       <span className="sb-overall">{percentText(p.overall)}<small>کل</small></span>
     </div>
     <div className="sb-stats">
