@@ -26,7 +26,9 @@ export default async function StudentExamPage({
   const { supabase, profile } = await requireProfile(["student"], true);
   if (profile.registration_status !== "active") redirect("/dashboard/student/exams");
 
-  const [{ data: rawExam }, { data: attempt }, { data: extensionsData }, { data: boxWindowsData }] = await Promise.all([
+  // The floating-session read starts with the others (one round trip less on Iran → EU);
+  // it is used only for floating exams without an attempt, and its error otherwise is ignored.
+  const [{ data: rawExam }, { data: attempt }, { data: extensionsData }, { data: boxWindowsData }, { data: earlySessionData }] = await Promise.all([
     supabase
       .from("exams")
       .select(
@@ -45,6 +47,7 @@ export default async function StudentExamPage({
       .maybeSingle(),
     supabase.rpc("student_exam_extensions"),
     supabase.rpc("student_box_exam_windows"),
+    supabase.rpc("get_floating_exam_session", { target_exam_id: id }),
   ]);
 
   if (!rawExam) notFound();
@@ -59,7 +62,7 @@ export default async function StudentExamPage({
     .find(row => row.exam_id === id) ?? null;
   const sessionMode = Boolean(exam.start_window_ends_at || extension);
   const timeState = getExamTimeState(exam.starts_at, exam.duration_minutes,new Date(),exam.start_window_ends_at);
-  const {data:sessionData}=sessionMode && !attempt ? await supabase.rpc("get_floating_exam_session",{target_exam_id:id}) : {data:null};
+  const sessionData = sessionMode && !attempt ? earlySessionData : null;
   const session=(sessionData?.[0] ?? undefined) as FloatingExamSession | undefined;
   const floatingEntry=sessionMode ? getFloatingExamEntryState(
     extension?.starts_at ?? exam.starts_at,
