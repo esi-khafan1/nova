@@ -6968,7 +6968,7 @@ begin
      left join lateral (
       select sum(t.minutes)::bigint as minutes, sum(t.tests)::bigint as tests from ticks t
       where t.subject = e.subject and t.source_grade = e.grade and t.day between m.starts_on and m.ends_on
-        and (e.kind = 'subject' or t.chapter = any(e.chapters))
+        and (cardinality(e.chapters) = 0 or t.chapter = any(e.chapters))
      ) a on true
      -- Same ticks, per day: one point for each day in the month that has a tick,
      -- carrying the running (cumulative) minutes/tests up to and including that
@@ -6979,7 +6979,7 @@ begin
        select x.day, sum(x.minutes) over w as cum_minutes, sum(x.tests) over w as cum_tests
        from (select t.day, sum(t.minutes)::bigint as minutes, sum(t.tests)::bigint as tests from ticks t
              where t.subject = e.subject and t.source_grade = e.grade and t.day between m.starts_on and m.ends_on
-               and (e.kind = 'subject' or t.chapter = any(e.chapters))
+               and (cardinality(e.chapters) = 0 or t.chapter = any(e.chapters))
              group by t.day) x
        window w as (order by x.day rows between unbounded preceding and current row)
       ) g
