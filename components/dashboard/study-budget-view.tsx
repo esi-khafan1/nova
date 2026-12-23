@@ -42,6 +42,7 @@ function EntryCard({ entry, canTick, onTick, busy, chart }: { entry: BudgetEntry
       {p.tests !== null && <Stat tone="tests" label="تست" value={p.tests} detail={`${fa(entry.actual_tests)} از ${fa(entry.target_tests)} تست`}/>}
       {p.chapters !== null && <Stat tone="chapters" label="فصل‌ها" value={p.chapters} detail={`${fa(p.done)} از ${fa(p.total)} فصل`}/>}
     </div>
+    {entry.note?.trim() && <div className="sb-entry-note"><strong>توضیحات مشاور</strong><p>{entry.note.trim()}</p></div>}
     {lines.length > 0 && <BudgetLineChart compact days={chart.days} lines={lines} ideal={chart.ideal} todayIndex={chart.todayIndex}
       label={`نمودار پیشرفت ${entry.kind === "review" ? entry.title : subject} در ${budgetMonthName(chart.month)}`}/>}
     {entry.chapters.length > 0 && <ul className="sb-chapter-list" aria-label={`فصل‌های ${subject}`}>{entry.chapters.map(chapter => {

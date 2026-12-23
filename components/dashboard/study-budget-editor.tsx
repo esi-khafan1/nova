@@ -5,11 +5,11 @@ import { PersianDatePicker } from "@/components/dashboard/persian-date-picker";
 import { createPlannerClient } from "@/lib/planner-api-client";
 import { addDays, parseIsoDate, persianNumber, toIsoDate } from "@/lib/persian-date";
 import {
-  budgetMaxDays, budgetMonthName, budgetMonthRange, budgetSubjectLabel, buildBudgetMonths, daysBetween, gradeName, jalaliFull,
+  budgetMaxDays, budgetMonthName, budgetNoteMax, budgetMonthRange, budgetSubjectLabel, buildBudgetMonths, daysBetween, gradeName, jalaliFull,
   type BudgetCatalogSubject, type BudgetKind, type StudyBudget,
 } from "@/lib/study-budget";
 
-type Row = { key: string; month_index: number; kind: BudgetKind; title: string; subject: string; chapters: string[]; done_chapters: string[]; tests: string; hours: string };
+type Row = { key: string; month_index: number; kind: BudgetKind; title: string; subject: string; chapters: string[]; done_chapters: string[]; tests: string; hours: string; note: string };
 const fa = (value: number) => persianNumber.format(value);
 const subjectKey = (subject: string, grade: number) => `${grade}|${subject}`;
 const splitKey = (key: string) => { const at = key.indexOf("|"); return { grade: Number(key.slice(0, at)), subject: key.slice(at + 1) }; };
@@ -35,7 +35,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
   const [end, setEnd] = useState(budget?.end_date ?? "");
   const [rows, setRows] = useState<Row[]>(() => (budget?.entries ?? []).map(e => ({
     key: e.id, month_index: e.month_index, kind: e.kind, title: e.title ?? "", subject: subjectKey(e.subject, e.grade), chapters: e.chapters,
-    done_chapters: e.done_chapters, tests: e.target_tests ? String(e.target_tests) : "", hours: e.target_minutes ? String(Math.round(e.target_minutes / 6) / 10) : "",
+    done_chapters: e.done_chapters, tests: e.target_tests ? String(e.target_tests) : "", hours: e.target_minutes ? String(Math.round(e.target_minutes / 6) / 10) : "", note: e.note ?? "",
   })));
   const [monthIndex, setMonthIndex] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -48,7 +48,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
   const minDate = toIsoDate(addDays(parseIsoDate(today), -365));
 
   const update = (key: string, patch: Partial<Row>) => { setMessage({}); setRows(previous => previous.map(r => r.key === key ? { ...r, ...patch } : r)); };
-  const add = (kind: BudgetKind) => { if (!month) return; setMessage({}); setRows(previous => [...previous, { key: newKey(), month_index: month.index, kind, title: kind === "review" ? `پارت جمع‌بندی ${fa(previous.filter(r => r.kind === "review" && r.month_index === month.index).length + 1)}` : "", subject: "", chapters: [], done_chapters: [], tests: "", hours: "" }]); };
+  const add = (kind: BudgetKind) => { if (!month) return; setMessage({}); setRows(previous => [...previous, { key: newKey(), month_index: month.index, kind, title: kind === "review" ? `پارت جمع‌بندی ${fa(previous.filter(r => r.kind === "review" && r.month_index === month.index).length + 1)}` : "", subject: "", chapters: [], done_chapters: [], tests: "", hours: "", note: "" }]); };
   const copyPrevious = () => { if (!month || month.index === 0) return; setMessage({}); setRows(previous => [...previous.filter(r => r.month_index !== month.index), ...previous.filter(r => r.month_index === month.index - 1).map(r => ({ ...r, key: newKey(), month_index: month.index, chapters: [], done_chapters: [] }))]); };
 
   function validate(): string | null {
@@ -61,6 +61,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
     for (const r of rows) {
       const where = `بودجهٔ ${budgetMonthName(months[r.month_index])}`;
       if (!r.subject || !chaptersBy.has(r.subject)) return `در ${where} برای یک ردیف درس انتخاب نشده است.`;
+      if (r.note.trim().length > budgetNoteMax) return `در ${where} توضیحات حداکثر ${fa(budgetNoteMax)} نویسه است.`;
       if (r.kind === "review" && !r.title.trim()) return `در ${where} نام پارت جمع‌بندی خالی است.`;
       if (r.kind === "review") { if (!r.chapters.length) return `در ${where} برای «${r.title.trim()}» فصل‌های جمع‌بندی را انتخاب کن.`; continue; }
       const tests = number(r.tests), hours = number(r.hours);
@@ -81,7 +82,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
       entries: [...rows].sort((a, b) => a.month_index - b.month_index).map(r => {
         const { subject, grade } = splitKey(r.subject);
         return { month_index: r.month_index, kind: r.kind, title: r.kind === "review" ? r.title.trim() : null, subject, grade, chapters: r.chapters,
-          done_chapters: r.done_chapters.filter(c => r.chapters.includes(c)), target_tests: r.kind === "review" ? 0 : number(r.tests), target_minutes: r.kind === "review" ? 0 : Math.round(number(r.hours) * 60) };
+          done_chapters: r.done_chapters.filter(c => r.chapters.includes(c)), target_tests: r.kind === "review" ? 0 : number(r.tests), target_minutes: r.kind === "review" ? 0 : Math.round(number(r.hours) * 60), note: r.note.trim() || null };
       }),
     };
     const { data, error } = await createPlannerClient().rpc("study_budget_save", { target_student: studentId, base_budget: baseId, payload });
@@ -115,6 +116,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
         <label>تست تقریبی<input inputMode="numeric" value={r.tests} placeholder="۰" onChange={e => update(r.key, { tests: e.target.value })}/></label>
         <label>ساعت مطالعه<input inputMode="decimal" value={r.hours} placeholder="۰" onChange={e => update(r.key, { hours: e.target.value })}/></label>
       </>}
+      <label className="sb-note-field">توضیحات · اختیاری<textarea value={r.note} maxLength={budgetNoteMax} rows={2} placeholder={r.kind === "review" ? "مثلاً: هر فصل یک آزمون ۴۰ تستی زمان‌دار، بعد تحلیل غلط‌ها" : "مثلاً: گفتار ۲ و ۳ را از کتاب درسی بخوان، بعد تست‌های سطح متوسط"} onChange={e => update(r.key, { note: e.target.value })}/></label>
       <button type="button" className="sb-remove" onClick={() => { setMessage({}); setRows(previous => previous.filter(x => x.key !== r.key)); }} aria-label={`حذف ردیف ${label}`}>حذف</button>
     </div>;
   };
@@ -151,6 +153,7 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
       {baseId && <button type="button" className="sb-remove" onClick={remove} disabled={saving}>حذف کل بودجه (همهٔ ماه‌ها)</button>}
     </div>
     <div aria-live="polite">{message.error && <p className="sb-error" role="alert">{message.error}</p>}{message.success && <p className="sb-success">{message.success}</p>}</div>
+    <p className="sb-note">توضیحات هر ردیف حداکثر {fa(budgetNoteMax)} نویسه است. خالی بماند، برای دانش‌آموز چیزی نشان داده نمی‌شود.</p>
     <p className="sb-note">ماه یا درسی که هدفی برایش ثبت نشود، به دانش‌آموز نشان داده نمی‌شود. اگر هیچ بودجه‌ای ثبت نشود، دانش‌آموز هیچ بخشی از بودجه را نمی‌بیند.</p>
   </section>;
 }

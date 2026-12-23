@@ -474,9 +474,11 @@ create table private.study_budget_entries (
   target_tests integer not null default 0,
   target_minutes integer not null default 0,
   sort_order smallint not null default 0,
+  note text,
   constraint study_budget_entries_budget_id_month_index_fkey FOREIGN KEY (budget_id, month_index) REFERENCES private.study_budget_months(budget_id, month_index) ON DELETE CASCADE,
   constraint study_budget_entries_done CHECK ((done_chapters <@ chapters)),
   constraint study_budget_entries_grade_check CHECK (((grade >= 9) AND (grade <= 12))),
+  constraint study_budget_entries_note_length CHECK (((note IS NULL) OR (char_length(note) <= 500))),
   constraint study_budget_entries_kind_check CHECK ((kind = ANY (ARRAY['subject'::text, 'review'::text]))),
   constraint study_budget_entries_pkey PRIMARY KEY (id),
   constraint study_budget_entries_subject_check CHECK (((length(subject) >= 1) AND (length(subject) <= 100))),
@@ -6960,7 +6962,7 @@ begin
   'entries', coalesce((select jsonb_agg(jsonb_build_object(
       'id', e.id, 'month_index', e.month_index, 'kind', e.kind, 'title', e.title, 'subject', e.subject, 'grade', e.grade,
       'chapters', to_jsonb(e.chapters), 'done_chapters', to_jsonb(e.done_chapters),
-      'target_tests', e.target_tests, 'target_minutes', e.target_minutes,
+      'target_tests', e.target_tests, 'target_minutes', e.target_minutes, 'note', e.note,
       'actual_minutes', coalesce(a.minutes, 0), 'actual_tests', coalesce(a.tests, 0),
       'daily', coalesce(d.series, '[]'::jsonb)) order by e.month_index, e.kind = 'review', e.sort_order, e.id)
      from private.study_budget_entries e
@@ -7009,7 +7011,7 @@ CREATE OR REPLACE FUNCTION public.study_budget_save(target_student uuid, base_bu
 AS $function$
 declare
  current_id uuid; new_id uuid; s date; e date; m jsonb; x jsonb; i integer := 0; prev_end date;
- n_months integer; ch text[]; dn text[]; k text; subj text; gr smallint; tt integer; tm integer; ttl text;
+ n_months integer; ch text[]; dn text[]; k text; subj text; gr smallint; tt integer; tm integer; ttl text; nt text;
 begin
  if private.study_budget_access(target_student) is distinct from 'counselor' then raise exception 'Not allowed' using errcode = '42501'; end if;
  perform pg_advisory_xact_lock(hashtextextended('study_budget:' || target_student::text, 0));
@@ -7042,6 +7044,8 @@ begin
  i := 0;
  for x in select value from jsonb_array_elements(payload->'entries') with ordinality t(value, ord) order by ord loop
   k := x->>'kind'; subj := btrim(x->>'subject'); ttl := nullif(btrim(coalesce(x->>'title','')), '');
+  nt := nullif(btrim(coalesce(x->>'note','')), '');
+  if char_length(nt) > 500 then raise exception 'Budget note too long' using errcode = '22023'; end if;
   begin gr := (x->>'grade')::smallint; tt := coalesce((x->>'target_tests')::integer, 0); tm := coalesce((x->>'target_minutes')::integer, 0);
   exception when others then raise exception 'Invalid budget entry' using errcode = '22023'; end;
   if jsonb_typeof(coalesce(x->'chapters','[]'::jsonb)) <> 'array' or jsonb_typeof(coalesce(x->'done_chapters','[]'::jsonb)) <> 'array'
@@ -7053,8 +7057,8 @@ begin
   if not exists (select 1 from private.study_budget_catalog_rows(target_student) r where r.subject = subj and r.grade = gr)
    or exists (select 1 from unnest(ch) c where not exists (select 1 from private.study_budget_catalog_rows(target_student) r where r.subject = subj and r.grade = gr and r.chapter = c))
   then raise exception 'Subject or chapter is not in the catalog' using errcode = '22023'; end if;
-  insert into private.study_budget_entries(budget_id, month_index, kind, title, subject, grade, chapters, done_chapters, target_tests, target_minutes, sort_order)
-   values (new_id, (x->>'month_index')::smallint, k, ttl, subj, gr, ch, dn, tt, tm, i);
+  insert into private.study_budget_entries(budget_id, month_index, kind, title, subject, grade, chapters, done_chapters, target_tests, target_minutes, sort_order, note)
+   values (new_id, (x->>'month_index')::smallint, k, ttl, subj, gr, ch, dn, tt, tm, i, nt);
   i := i + 1;
  end loop;
  return new_id;

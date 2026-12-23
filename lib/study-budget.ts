@@ -9,6 +9,8 @@ export type BudgetEntry = {
   id: string; month_index: number; kind: BudgetKind; title: string | null; subject: string; grade: number;
   chapters: string[]; done_chapters: string[]; target_tests: number; target_minutes: number;
   actual_minutes: number; actual_tests: number;
+  /** Optional counselor note (توضیحات) shown to the student under the row. */
+  note?: string | null;
   /** Cumulative minutes/tests at each day of the month that has a tick (from study_budget_get). */
   daily?: BudgetDailyPoint[];
 };
@@ -18,6 +20,7 @@ export type BudgetCatalogSubject = { subject: string; grade: number; chapters: s
 
 export const budgetMaxMonths = 16;
 export const budgetMaxDays = 450;
+export const budgetNoteMax = 500;
 const gradeNames: Record<number, string> = { 9: "نهم", 10: "دهم", 11: "یازدهم", 12: "دوازدهم" };
 export const gradeName = (grade: number) => gradeNames[grade] ?? persianNumber.format(grade);
 
