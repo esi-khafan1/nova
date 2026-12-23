@@ -5,6 +5,7 @@ import { getFloatingExamEntryState, floatingSessionDeadline, floatingExamErrorMe
 import { notFound, redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StudentExamForm } from "@/components/dashboard/student-exam-form";
+import { PendingSubmitButton } from "@/components/dashboard/pending-submit-button";
 import { requireProfile } from "@/lib/auth";
 import {
   formatExamDuration,
@@ -130,9 +131,9 @@ export default async function StudentExamPage({
         {exam.mode === "booklet" && <section className="portal-card"><h2>پاسخنامهٔ آزمون</h2><p>گزینه‌های ثبت‌شده، پاسخ‌های صحیح و پاسخنامهٔ تشریحی هر دفترچه را ببین. این صفحه بعداً هم از «آزمون‌های من» در دسترس است.</p><Link className="button" href={`/dashboard/student/exams/${id}/review`}>مشاهدهٔ پاسخنامه</Link> <Link className="button secondary" href={`/dashboard/student/exams/${id}/report`}>مشاهده و چاپ کارنامه</Link></section>}
         </>
       ) : sessionMode ? (
-        floatingEntry === "expired" ? <section className="portal-card exam-gate"><h2>زمان پاسخ‌گویی شما تمام شده است</h2><p>زمان شروع قبلی تغییر نمی‌کند. پاسخ‌هایی که روی سرور ذخیره شده‌اند را ثبت کن؛ پاسخ جدید پس از پایان زمان پذیرفته نمی‌شود.</p><form action={submitSavedFloatingExam}><input type="hidden" name="exam_id" value={id}/><button className="button" type="submit">ثبت پاسخ‌های ذخیره‌شده</button></form></section>
+        floatingEntry === "expired" ? <section className="portal-card exam-gate"><h2>زمان پاسخ‌گویی شما تمام شده است</h2><p>زمان شروع قبلی تغییر نمی‌کند. پاسخ‌هایی که روی سرور ذخیره شده‌اند را ثبت کن؛ پاسخ جدید پس از پایان زمان پذیرفته نمی‌شود.</p><form action={submitSavedFloatingExam}><input type="hidden" name="exam_id" value={id}/><PendingSubmitButton label="ثبت پاسخ‌های ذخیره‌شده" pendingLabel="در حال ثبت…"/></form></section>
         : session ? <StudentExamForm examId={exam.id} examTitle={exam.title} booklets={booklets} studentName={profile.full_name} floatingSession={session}/>
-        : floatingEntry === "startable" ? <section className="portal-card exam-gate"><h2>آمادهٔ شروع آزمون هستی؟</h2><p>با زدن شروع، زمان اختصاصی تو ثبت می‌شود و تایمر شروع خواهد شد. بازکردن این صفحه به‌تنهایی آزمون را شروع نمی‌کند.</p><form action={beginFloatingExam}><input type="hidden" name="exam_id" value={id}/><button className="button" type="submit">شروع آزمون</button></form></section>
+        : floatingEntry === "startable" ? <section className="portal-card exam-gate"><h2>آمادهٔ شروع آزمون هستی؟</h2><p>با زدن شروع، زمان اختصاصی تو ثبت می‌شود و تایمر شروع خواهد شد. بازکردن این صفحه به‌تنهایی آزمون را شروع نمی‌کند.</p><form action={beginFloatingExam}><input type="hidden" name="exam_id" value={id}/><PendingSubmitButton label="شروع آزمون" pendingLabel="در حال شروع…"/></form></section>
         : <section className="portal-card exam-gate"><h2>{floatingEntry === "upcoming" ? "بازهٔ شروع هنوز باز نشده است" : "مهلت شروع آزمون تمام شده است"}</h2><p>{floatingEntry === "upcoming" ? "در ساعت آغاز بازه به این صفحه برگرد." : "شروع جدید از ساعت پایان بازه به بعد ممکن نیست."}</p></section>
       ) : timeState === "upcoming" ? (
         <section className="portal-card exam-gate">
