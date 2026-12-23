@@ -4,7 +4,7 @@ import { createPlannerClient } from "@/lib/planner-api-client";
 import { persianNumber } from "@/lib/persian-date";
 import {
   budgetMonthDays, budgetMonthName, budgetMonthRange, budgetSubjectLabel, defaultBudgetMonth, elapsedBudgetDays, entryProgress, entrySeries,
-  hasBudgetTargets, hoursText, idealBudgetSeries, monthProgress, monthSeries, percentText, visibleBudgetMonths,
+  hasBudgetTargets, hoursText, isJanevariRow, janevariChapter, idealBudgetSeries, monthProgress, monthSeries, percentText, visibleBudgetMonths,
   type BudgetEntry, type BudgetMonth, type StudyBudget,
 } from "@/lib/study-budget";
 import { BudgetLineChart, type ChartLine } from "@/components/dashboard/study-budget-chart";
@@ -34,7 +34,7 @@ function EntryCard({ entry, canTick, onTick, busy, chart }: { entry: BudgetEntry
   ];
   return <article className="sb-card">
     <div className="sb-card-head">
-      <h4>{entry.kind === "review" ? entry.title : subject}{entry.kind === "review" && <small>{subject}</small>}</h4>
+      <h4>{entry.kind === "review" ? entry.title : isJanevariRow(entry) ? janevariChapter : subject}{(entry.kind === "review" || isJanevariRow(entry)) && <small>{subject}</small>}</h4>
       <span className="sb-overall">{percentText(p.overall)}<small>کل</small></span>
     </div>
     <div className="sb-stats">

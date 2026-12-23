@@ -1108,7 +1108,6 @@ CREATE INDEX weekly_plans_student_idx ON public.weekly_plans USING btree (studen
 CREATE UNIQUE INDEX biology_one_active_order ON private.biology_orders USING btree (student_id) WHERE (status = ANY (ARRAY['reserved'::text, 'pending'::text]));
 CREATE UNIQUE INDEX biology_one_entitlement ON private.biology_orders USING btree (student_id, note_id) WHERE (status = 'approved'::text);
 CREATE UNIQUE INDEX student_renewal_one_pending ON private.student_renewal_requests USING btree (student_id) WHERE (status = 'pending'::text);
-CREATE UNIQUE INDEX study_budget_entries_one_subject ON private.study_budget_entries USING btree (budget_id, month_index, subject, grade) WHERE (kind = 'subject'::text);
 CREATE UNIQUE INDEX study_budgets_one_active ON private.study_budgets USING btree (student_id) WHERE (superseded_at IS NULL);
 
 -- ===== FUNCTIONS =====
@@ -2523,7 +2522,11 @@ AS $function$
  from private.planner_topic_bank t, s, e
  where s.field is not null and t.edition = e.edition and t.study_field = s.field and t.grade = any(s.grades)
    and not t.hidden_from_selection
- group by t.subject, t.grade, t.chapter;
+ group by t.subject, t.grade, t.chapter
+ union all
+ -- «زیست جانوری» (277): a cross-book biology topic placed after the grade-12 chapters.
+ select 'زیست‌شناسی ۳', 12::smallint, 'زیست جانوری', null::integer, 1000::numeric
+ from s where s.field = 'experimental_sciences' and '12' = any(s.grades);
 $function$;
 
 CREATE OR REPLACE FUNCTION private.submit_student_registration(payload jsonb)
@@ -7061,6 +7064,13 @@ begin
    values (new_id, (x->>'month_index')::smallint, k, ttl, subj, gr, ch, dn, tt, tm, i, nt);
   i := i + 1;
  end loop;
+ -- The same subject may appear twice in a month only with separate chapters
+ -- (e.g. «زیست دوازدهم: فصل ۴» and «زیست جانوری»), so ticks never count twice.
+ if exists (select 1 from private.study_budget_entries a join private.study_budget_entries b
+   on b.budget_id = a.budget_id and b.month_index = a.month_index and b.subject = a.subject and b.grade = a.grade and b.id > a.id
+   where a.budget_id = new_id and a.kind = 'subject' and b.kind = 'subject'
+     and (cardinality(a.chapters) = 0 or cardinality(b.chapters) = 0 or a.chapters && b.chapters))
+ then raise exception 'Same subject twice in a month needs separate chapters' using errcode = '22023'; end if;
  return new_id;
 end; $function$;
 

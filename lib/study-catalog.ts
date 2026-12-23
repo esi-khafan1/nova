@@ -55,6 +55,8 @@ const biology12 = [
   "فصل ۶: از انرژی به ماده",
   "فصل ۷: فناوری‌های نوین زیستی",
   "فصل ۸: رفتارهای جانوران",
+  // Cross-book topic counselors plan on its own (Yas, 2026-12-24); the annual budget offers it too (migration 277).
+  "زیست جانوری",
 ];
 
 const math1 = [

@@ -21,6 +21,9 @@ export type BudgetCatalogSubject = { subject: string; grade: number; chapters: s
 export const budgetMaxMonths = 16;
 export const budgetMaxDays = 450;
 export const budgetNoteMax = 500;
+/** A grade-12 biology row whose only chapter is this is shown as its own subject («زیست جانوری»). */
+export const janevariChapter = "زیست جانوری";
+export const isJanevariRow = (entry: Pick<BudgetEntry, "chapters">) => entry.chapters.length === 1 && entry.chapters[0] === janevariChapter;
 const gradeNames: Record<number, string> = { 9: "نهم", 10: "دهم", 11: "یازدهم", 12: "دوازدهم" };
 export const gradeName = (grade: number) => gradeNames[grade] ?? persianNumber.format(grade);
 

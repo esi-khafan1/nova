@@ -68,7 +68,13 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
       if (!Number.isInteger(tests) || tests > 100000) return `در ${where} تعداد تست باید عدد صحیح باشد.`;
       if (Number.isNaN(hours) || hours > 1000) return `در ${where} ساعت مطالعه معتبر نیست.`;
       if (!r.chapters.length && !tests && !hours) return `در ${where} برای «${budgetSubjectLabel(splitKey(r.subject).subject, splitKey(r.subject).grade)}» حداقل فصل، تست یا ساعت را وارد کن.`;
-      if (r.kind === "subject") { const k = `${r.month_index}|${r.subject}`; if (seen.has(k)) return `در ${where} یک درس دو بار آمده است.`; seen.add(k); }
+      if (r.kind === "subject") {
+        // One subject may appear twice in a month only with separate chapters (e.g. «زیست جانوری» on its own row).
+        const clash = rows.some(o => o !== r && o.kind === "subject" && o.month_index === r.month_index && o.subject === r.subject && seen.has(o.key)
+          && (!r.chapters.length || !o.chapters.length || r.chapters.some(c => o.chapters.includes(c))));
+        if (clash) return `در ${where} یک درس دو بار آمده است.`;
+        seen.add(r.key);
+      }
     }
     return null;
   }
