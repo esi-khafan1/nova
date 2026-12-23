@@ -267,7 +267,7 @@ export function StudentExamForm({
   const isUrgent = remainingSeconds <= 300 && remainingSeconds > 0;
 
   return (
-    <div className="exam-konkur-container">
+    <div className="exam-konkur-container exam-konkur-live">
       {progressError && <div className="portal-alert error" role="alert">{progressError} <button type="button" className="button secondary" onClick={()=>setRetrySave(n=>n+1)} disabled={submitting || advancing}>ذخیره دوباره</button></div>}
       {/* Phone: name and exam title sit above the sticky bar so the bar only holds the booklet and the timer. */}
       <div className="exam-konkur-mobile-meta"><strong>{studentName}</strong><span aria-hidden="true"> · </span><span>{examTitle}</span></div>

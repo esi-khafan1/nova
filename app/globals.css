@@ -7367,6 +7367,12 @@ main .feature-card:before {
 .exam-konkur-topbar.review-heading {
   position: static;
 }
+/* The live exam is a flex column, not a grid: a grid item's containing block is
+   its own row, so a sticky timer bar inside a grid could never move (2026-12-24). */
+.exam-konkur-container.exam-konkur-live {
+  display: flex;
+  flex-direction: column;
+}
 
 .exam-konkur-timer {
   display: flex;
