@@ -116,8 +116,8 @@ export function StudyBudgetEditor({ studentId, studentName, budget, catalog, tod
         <label>تست تقریبی<input inputMode="numeric" value={r.tests} placeholder="۰" onChange={e => update(r.key, { tests: e.target.value })}/></label>
         <label>ساعت مطالعه<input inputMode="decimal" value={r.hours} placeholder="۰" onChange={e => update(r.key, { hours: e.target.value })}/></label>
       </>}
-      <label className="sb-note-field">توضیحات · اختیاری<textarea value={r.note} maxLength={budgetNoteMax} rows={2} placeholder={r.kind === "review" ? "مثلاً: هر فصل یک آزمون ۴۰ تستی زمان‌دار، بعد تحلیل غلط‌ها" : "مثلاً: گفتار ۲ و ۳ را از کتاب درسی بخوان، بعد تست‌های سطح متوسط"} onChange={e => update(r.key, { note: e.target.value })}/></label>
       <button type="button" className="sb-remove" onClick={() => { setMessage({}); setRows(previous => previous.filter(x => x.key !== r.key)); }} aria-label={`حذف ردیف ${label}`}>حذف</button>
+      <label className="sb-note-field">توضیحات · اختیاری<textarea value={r.note} maxLength={budgetNoteMax} rows={2} placeholder={r.kind === "review" ? "مثلاً: هر فصل یک آزمون ۴۰ تستی زمان‌دار، بعد تحلیل غلط‌ها" : "مثلاً: گفتار ۲ و ۳ را از کتاب درسی بخوان، بعد تست‌های سطح متوسط"} onChange={e => update(r.key, { note: e.target.value })}/></label>
     </div>;
   };
 
