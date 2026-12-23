@@ -269,12 +269,14 @@ export function StudentExamForm({
   return (
     <div className="exam-konkur-container">
       {progressError && <div className="portal-alert error" role="alert">{progressError} <button type="button" className="button secondary" onClick={()=>setRetrySave(n=>n+1)} disabled={submitting || advancing}>ذخیره دوباره</button></div>}
-      {/* Top Banner */}
+      {/* Phone: name and exam title sit above the sticky bar so the bar only holds the booklet and the timer. */}
+      <div className="exam-konkur-mobile-meta"><strong>{studentName}</strong><span aria-hidden="true"> · </span><span>{examTitle}</span></div>
+      {/* Top Banner: stays under the site header while the page scrolls (Yas, 2026-12-23). */}
       <div className="exam-konkur-topbar">
         <div className="exam-konkur-meta">
-          <strong>{studentName}</strong>
-          <span className="exam-meta-separator">|</span>
-          <span>{examTitle}</span>
+          <strong className="exam-konkur-meta-text">{studentName}</strong>
+          <span className="exam-meta-separator exam-konkur-meta-text">|</span>
+          <span className="exam-konkur-meta-text">{examTitle}</span>
           <div className="exam-booklet-pill-badge">
             دفترچه {toPersianDigits(currentBookletIndex + 1)} از {toPersianDigits(booklets.length)}
             {currentBooklet?.title ? ` (${currentBooklet.title})` : ""}
