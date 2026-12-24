@@ -98,3 +98,8 @@ export function samePersianMonth(first: Date, second: Date) {
     firstParts.month === secondParts.month
   );
 }
+const tehranPersianDay = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", day: "numeric", month: "long", year: "numeric" });
+/** A timestamp's day on the Tehran clock, e.g. «۲۸ آذر ۱۴۰۵». */
+export function formatTehranPersianDay(value: string | Date) {
+  return tehranPersianDay.format(typeof value === "string" ? new Date(value) : value);
+}

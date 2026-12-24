@@ -42,6 +42,7 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/dashboard/regi
     if(name==='@/components/dashboard/registration-management-button')return {RegistrationManagementButton:({label})=>React.createElement('button',null,label)};
     if(name==='@/components/dashboard/required-fields-form')return {RequiredFieldsForm:({className,children})=>React.createElement('form',{className},children)};
     if(name==='@/app/registration.css')return {};
+    if(name==='@/lib/persian-date')return {formatPersianWeekRange:()=>'',formatTehranPersianDay:()=>''};
     throw Error(name);
   },
 });

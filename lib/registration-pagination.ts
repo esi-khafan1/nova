@@ -2,7 +2,7 @@ import type { RegistrationRow } from "@/lib/registration";
 import type { createClient } from "@/lib/supabase/server";
 
 export type RegistrationPage = {
-  rows: (RegistrationRow & {review_plan_count: number | null; renewal_pending?: boolean})[];
+  rows: (RegistrationRow & {review_plan_count: number | null; renewal_pending?: boolean; last_plan_week_start?: string | null; last_plan_saved_at?: string | null})[];
   total: number; waiting: number; assigned: number; unassigned: number;
   review_count: number; page: number; pages: number;
 };

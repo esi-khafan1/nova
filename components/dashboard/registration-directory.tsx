@@ -1,3 +1,4 @@
+import { formatPersianWeekRange, formatTehranPersianDay } from "@/lib/persian-date";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
 import { loadRegistrationPage, parseRegistrationPage, registrationPageNumbers } from "@/lib/registration-pagination";
@@ -182,6 +183,7 @@ export async function RegistrationDirectory({
                       </strong>
                       {reviewOnly ? (() => {
                         const renewal = renewals.get(row.student_id);
+                        const lastPlan = <LastPlanDates weekStart={row.last_plan_week_start} savedAt={row.last_plan_saved_at} />;
                         if (renewalsFailed) return <small role="alert">فیش‌های تمدید دریافت نشد؛ صفحه را تازه کن.</small>;
                         if (!renewal) return <>
                           <small>فیش ارسال نشده</small>
@@ -195,11 +197,13 @@ export async function RegistrationDirectory({
                             <small>عکس JPG، PNG یا WebP تا ۵ مگابایت.</small>
                             <button type="submit" className="button button-secondary">ثبت فیش برای این دانش‌آموز</button>
                           </RequiredFieldsForm>}
+                          {lastPlan}
                         </>;
                         return <>
                           <small className="registration-priority-label">فیش ارسال شده</small>
                           <Link href={`/api/renewals/${renewal.id}/receipt`} target="_blank" rel="noopener">مشاهده فیش واریزی</Link>
                           <small>مبلغ واریز: {renewal.payable_price.toLocaleString("fa-IR")} تومان{renewal.discount_percent > 0 ? ` · تخفیف ${renewal.discount_percent.toLocaleString("fa-IR")}٪` : ""}</small>
+                          {lastPlan}
                         </>;
                       })() : (
                       row.receipt_path ? (
@@ -394,4 +398,13 @@ export async function RegistrationDirectory({
       </nav>}
     </section>
   );
+}
+
+/** Renewal review (migration 280): the latest published plan, so admins can tell the student its dates. */
+function LastPlanDates({ weekStart, savedAt }: { weekStart?: string | null; savedAt?: string | null }) {
+  if (!weekStart) return null;
+  return <>
+    <small className="registration-last-plan">آخرین برنامه: {formatPersianWeekRange(weekStart)}</small>
+    {savedAt && <small className="registration-last-plan">ثبت برنامه: {formatTehranPersianDay(savedAt)}</small>}
+  </>;
 }
