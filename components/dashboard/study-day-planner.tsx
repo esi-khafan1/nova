@@ -428,7 +428,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
               <ol className="sd-list">{day.items.map((item, index) => {
                 const running = active?.item_id === item.id;
                 return <li key={item.id} className={`sd-row is-study tone-${tones[index % tones.length]}${running ? " is-running" : ""}`}>
-                  <div><strong>{itemLabel(item)}</strong><small>{fa(item.duration_minutes)} دقیقه{day.offset < 0 ? " · انجام نشده" : ""}</small></div>
+                  <div><strong>{itemLabel(item)}</strong><small>{item.activity_type === "exam" ? (day.offset < 0 ? "انجام نشده" : "") : `${fa(item.duration_minutes)} دقیقه${day.offset < 0 ? " · انجام نشده" : ""}`}</small></div>
                   {running ? <span className="sd-badge is-live">در حال مطالعه</span> : null}
                   {!active && <button type="button" className="sd-start" disabled={busy} onClick={() => start({ itemId: item.id, label: itemLabel(item), minutes: Math.min(item.duration_minutes, settings.partMax) })}>شروع</button>}
                 </li>;

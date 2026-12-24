@@ -632,8 +632,8 @@ export function WeeklyPlanBuilder({
                     <article className="plan-item-readonly" key={item.key} data-plan-item-key={item.key} hidden={editor?.kind !== "item" || editor.key !== item.key} tabIndex={-1}>
                       <strong>{item.subject}</strong>
                       <span>
-                        {item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : `${item.chapter || "بدون مبحث"} · `}{" "}
-                        {faNumber(item.durationMinutes)} دقیقه
+                        {item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : item.activityType === "exam" ? item.chapter || "بدون مبحث" : `${item.chapter || "بدون مبحث"} · `}{" "}
+                        {item.activityType !== "exam" && `${faNumber(item.durationMinutes)} دقیقه`}
                         {item.activityType === "practice_tests" &&
                           item.targetTestCount &&
                           ` · هدف ${faNumber(item.targetTestCount)} تست`}
@@ -661,7 +661,7 @@ export function WeeklyPlanBuilder({
                   {dayItems.map((item, index) => item.completed || item.locked ? (
                     <article className="plan-item-readonly" key={item.key} data-plan-item-key={item.key} hidden={editor?.kind !== "item" || editor.key !== item.key} tabIndex={-1}>
                       <strong>{item.activityType === externalSimulationActivity ? externalSimulationTitle : item.subject}</strong>
-                      <span>{item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : `${item.chapter || "بدون مبحث"} · `}{faNumber(item.durationMinutes)} دقیقه
+                      <span>{item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : item.activityType === "exam" ? item.chapter || "بدون مبحث" : `${item.chapter || "بدون مبحث"} · `}{item.activityType !== "exam" && `${faNumber(item.durationMinutes)} دقیقه`}
                         {item.activityType === "practice_tests" && item.targetTestCount && ` · هدف ${faNumber(item.targetTestCount)} تست`}
                       </span>
                       {item.recommendedPublisher && <small>منبع پیشنهادی کنکور: {item.recommendedPublisher}</small>}
@@ -848,7 +848,8 @@ export function WeeklyPlanBuilder({
                             ))}
                           </select>
                         </label>
-                        {durationField(item)}
+                        {/* Exam boxes: the exam carries its own time (Yas, 2026-12-24). */}
+                        {item.activityType !== "exam" && durationField(item)}
                         {itemGrade(item)!==9 && canRecommendPublisher(item.preparationTrack, item.activityType) && (
                           <>
                             <label className="plan-field-publisher">منبع پیشنهادی (اختیاری)

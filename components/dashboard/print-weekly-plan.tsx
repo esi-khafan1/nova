@@ -174,7 +174,7 @@ export function PrintWeeklyPlan({plan,student,counselorName,backHref,visibleDays
                       item.activity_type === externalSimulationActivity ? externalSimulationTitle : activityLabels.get(item.activity_type) || "فعالیت درسی";
                     const isTest = item.activity_type === "practice_tests";
                     const testTarget = item.target_test_count ?? 0;
-                    const durationText = `${item.duration_minutes.toLocaleString(
+                    const durationText = item.activity_type === "exam" ? activityLabel : `${item.duration_minutes.toLocaleString(
                       "fa-IR",
                     )} دقیقه ${activityLabel}`;
                     const lastText = isTest

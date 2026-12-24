@@ -5,7 +5,7 @@
 export const externalSimulationActivity = "external_simulation_exam";
 export const externalSimulationTitle = "آزمون شبیه‌ساز";
 export const externalSimulationPrefix = `${externalSimulationTitle} · `;
-export const simulationProviders = ["ماز", "قلم‌چی (کانون)", "گزینه دو", "گاج", "سنجش", "خیلی سبز"] as const;
+export const simulationProviders = ["ماز", "قلم‌چی (کانون)", "گزینه دو", "گاج", "سنجش", "خیلی سبز", "نهایی"] as const;
 
 export function simulationSubject(provider: string): string {
   const name = provider.trim();

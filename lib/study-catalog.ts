@@ -312,6 +312,7 @@ export const activityTypes = [
   { value: "textbook_reading", label: "خواندن کتاب درسی" },
   { value: "notes", label: "کار روی جزوه" },
   { value: "practice_tests", label: "تست زنی" },
+  { value: "final_exam_questions", label: "حل سؤالات نهایی" },
   { value: "class", label: "کلاس" },
   { value: "offline_class", label: "آفلاین کلاس" },
   { value: "exam", label: "آزمون" },

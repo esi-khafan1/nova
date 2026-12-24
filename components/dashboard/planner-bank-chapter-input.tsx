@@ -2,6 +2,11 @@
 import {useEffect, useState} from 'react';
 import {createClient} from '@/lib/supabase/client';
 
+/** Literature extras (Yas, 2026-12-24): offered after the bank chapters of فارسی.
+ * The annual budget catalog adds the same two (migration 279). */
+export const literatureExtraChapters=['تاریخ ادبیات','حفظ شعر'] as const;
+export const isLiteratureSubject=(subject:string)=>/^فارسی( [۱۲۳])?$/.test(subject.trim());
+
 /** Existing free-text values stay editable when a bank has no chapter list or
  * the optional discovery RPC is unavailable. A failed lookup is never saved. */
 export function PlannerBankChapterInput({field,grade,track,subject,value,disabled,onChange,enabled=true}:{field:string;grade:number;track:string;subject:string;value:string;disabled?:boolean;onChange:(value:string)=>void;enabled?:boolean}){
@@ -10,7 +15,7 @@ export function PlannerBankChapterInput({field,grade,track,subject,value,disable
   if(!enabled||!subject)return;
   void Promise.resolve().then(()=>createClient({planner:true}).rpc('planner_list_topic_chapters',{target_edition:'1405',target_field:field,target_grade:String(grade),target_track:track,target_subject:subject})).then(({data,error})=>{
    if(cancelled||error||!Array.isArray(data)||data.some(x=>typeof x!=='string'||!x.trim()||x.length>160))return;
-   setChapters([...new Set(data)]);
+   setChapters([...new Set([...data,...(isLiteratureSubject(subject)?literatureExtraChapters:[])])]);
   }).catch(()=>{});
   return()=>{cancelled=true};
  },[enabled,field,grade,track,subject]);
