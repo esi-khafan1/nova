@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 // Explicitly limited to planner operations already authorized by their RPCs.
 // Never accept an upstream URL, API key, token, or arbitrary database function.
 const operations = new Set([
-  'counselor_plan_editor_page', 'counselor_completed_plan_item_ids',
+  'counselor_plan_editor_page', 'counselor_plan_for_week', 'counselor_completed_plan_item_ids',
   'planner_get_published_extras', 'planner_get_working_draft',
   'planner_save_working_draft_checked', 'planner_discard_working_draft', 'planner_publish_working_draft',
   'planner_review_week', 'planner_set_historical_review_completed', 'planner_set_review_completed',

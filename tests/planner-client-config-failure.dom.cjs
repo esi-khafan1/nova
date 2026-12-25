@@ -14,6 +14,7 @@ const {createRoot}=require('react-dom/client');
  assert.match(state.warning,/تنظیمات اتصال مرورگر/);
  global.mockPlannerClient=()=>({auth:{getUser:async()=>({data:{user:{id:'counselor'}},error:null})},rpc:async(name)=>{
   if(name==='counselor_plan_editor_page')return {data:{counselor_id:'counselor',plans:[],has_more:false},error:null};
+  if(name==='counselor_plan_for_week')return {data:{counselor_id:'counselor',plans:[]},error:null};
   if(name==='counselor_completed_plan_item_ids')return {data:[],error:null};
   if(name==='planner_get_working_draft')return {data:null,error:null};
   writes++;throw Error('unexpected write');
