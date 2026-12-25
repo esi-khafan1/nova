@@ -27,8 +27,12 @@ const NOT_COUNTED = new Set(["exam", "simulation_exam", "external_simulation_exa
 const DAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const SPECIAL_SUBJECTS: Record<Exclude<RuleGroup, "general">, string> = { bio: "زیست‌شناسی ۳", phys: "فیزیک ۳", chem: "شیمی ۳", math: "ریاضی ۳" };
 
+// Paused by the owner on 2026-12-25 (counselors had trouble). Set to true to turn the rules back on
+// (and re-add the database check: supabase/rollbacks/284_pause_plan_rules.rollback.sql).
+export const PLAN_RULES_ENABLED = false;
+
 export function rulesApply(grade: number | null | undefined, field: string | null | undefined, weekStart: string) {
-  return grade === 12 && field === "experimental_sciences" && weekStart >= PLAN_RULES_FROM;
+  return PLAN_RULES_ENABLED && grade === 12 && field === "experimental_sciences" && weekStart >= PLAN_RULES_FROM;
 }
 
 export function subjectGroup(subject: string): RuleGroup | null {

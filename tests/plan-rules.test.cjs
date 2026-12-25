@@ -1,11 +1,11 @@
 const assert = require("node:assert/strict");
-const { checkPlanRules, applyRuleFix, rulesApply, subjectGroup } = require("../lib/plan-rules.ts");
+const { checkPlanRules, applyRuleFix, rulesApply, subjectGroup, PLAN_RULES_ENABLED } = require("../lib/plan-rules.ts");
 
 let n = 0;
 const b = (day, subject, activityType, durationMinutes = 90, targetTestCount = null, extra = null) => ({ key: `k${n++}`, dayOfWeek: day, subject, chapter: "", activityType, durationMinutes, targetTestCount, extra });
 const review = { review: { schedule: "spaced4", kind: "general", reading: true, practice: false } };
 
-assert.equal(rulesApply(12, "experimental_sciences", "2026-12-26"), true);
+assert.equal(rulesApply(12, "experimental_sciences", "2026-12-26"), PLAN_RULES_ENABLED);
 assert.equal(rulesApply(12, "experimental_sciences", "2026-12-23"), false);
 assert.equal(rulesApply(11, "experimental_sciences", "2027-01-02"), false);
 assert.equal(rulesApply(12, "mathematics", "2027-01-02"), false);
