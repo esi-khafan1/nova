@@ -1,0 +1,37 @@
+.panel{background:#fff;border:1px solid #ccddf3;border-radius:16px;padding:18px;color:#15324f;margin-block:16px;min-width:0}
+.panel h2{margin:0;font-size:19px}
+.sub{margin:2px 0 12px;font-size:13px;color:#496582}
+.alert{border:1px solid #c62828;background:#fdecec;color:#c62828;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;line-height:1.8}
+.ok{border:1px solid #1b7f4a;background:#e8f6ee;color:#1b7f4a;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px}
+.sharesTitle{margin:16px 0 0;font-size:15px}
+.shares{display:grid;gap:10px;margin-top:10px}
+.share{display:grid;grid-template-columns:70px 1fr 170px;align-items:center;gap:12px;font-size:13px}
+.share strong{font-size:14px}
+.track{position:relative;height:12px;border-radius:6px;background:#eef5ff;overflow:hidden}
+.band{position:absolute;top:0;bottom:0;background:#d7e7fb}
+.fill{position:absolute;top:0;bottom:0;right:0;border-radius:6px;background:#1b7f4a}
+.share.bad .fill{background:#c62828}
+.share.bad .value{color:#c62828;font-weight:700}
+.value{color:#1b7f4a;text-align:left;white-space:nowrap}
+.divider{border:0;border-top:1px solid #ccddf3;margin:16px 0}
+.issuesTitle{margin:0 0 10px;font-size:15px}
+.issues{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.issue{display:flex;align-items:center;gap:12px;border:1px solid #ccddf3;border-radius:10px;padding:12px 14px}
+.dot{width:14px;height:14px;border-radius:50%;background:#c62828;flex:none}
+.text{flex:1;min-width:0;display:grid;gap:3px;line-height:1.8}
+.text strong{font-size:14px}
+.text span{font-size:13px;color:#496582}
+.fix{font:inherit;font-weight:700;font-size:13px;color:#fff;background:#ff7a18;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.fix:focus-visible{outline:2px solid #1e5faf;outline-offset:2px}
+.manual{font-size:12px;color:#496582;white-space:nowrap}
+.passed{display:flex;align-items:center;gap:10px;margin-top:10px;border-radius:10px;background:#e8f6ee;color:#1b7f4a;font-weight:700;font-size:13px;padding:10px 14px}
+.passed .dot{background:#1b7f4a}
+@media(max-width:700px){
+ .panel{padding:14px}
+ .share{grid-template-columns:1fr auto;gap:6px}
+ .track{grid-column:1/-1;grid-row:2}
+ .issue{flex-wrap:wrap;align-items:flex-start}
+ .text{flex-basis:calc(100% - 26px)}
+ .fix{margin-inline-start:26px}
+ .manual{display:none}
+}

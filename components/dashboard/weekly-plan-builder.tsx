@@ -17,6 +17,8 @@ import { PlannerDraftPrint } from "@/components/dashboard/planner-draft-print";
 import { PlannerTopicEditor } from "@/components/dashboard/planner-topic-editor";
 import { PlannerBankChapterInput } from "@/components/dashboard/planner-bank-chapter-input";
 import { PlannerReviewSettings } from "@/components/dashboard/planner-review-settings";
+import { PlanRulesPanel } from "@/components/dashboard/plan-rules-panel";
+import { applyRuleFix, checkPlanRules, rulesApply, type RuleFix } from "@/lib/plan-rules";
 import { normalizeReviewKind } from "@/lib/planner-review-settings";
 import { usePlannerSpacedReviews } from "@/components/dashboard/use-planner-spaced-reviews";
 import { usePlannerWorkingCopy } from "@/components/dashboard/use-planner-working-copy";
@@ -299,6 +301,7 @@ export function WeeklyPlanBuilder({
       });
       return;
     }
+    if (rulesBlocked) { event.preventDefault(); return; }
     if (privateDrafts) {
       event.preventDefault();
       if (workingCopy.phase === 'ready' && event.currentTarget.reportValidity()) void workingCopy.publish();
@@ -421,6 +424,10 @@ export function WeeklyPlanBuilder({
   const analysisReady = items.every(item => Number.isFinite(item.durationMinutes) && item.durationMinutes >= 0 &&
     (item.targetTestCount === null || (Number.isFinite(item.targetTestCount) && item.targetTestCount >= 0)));
   const focusPlanItem = (key: string) => setEditor({kind:"item",key});
+  // Grade 12 «تجربی» plan rules (owner 2026-12-25); the server checks the same at publication.
+  const rulesReport = useMemo(()=>checkPlanRules(items,rulesApply(student?.grade,student?.study_field,weekStart)),[items,student?.grade,student?.study_field,weekStart]);
+  const rulesBlocked = rulesReport.applies && rulesReport.issues.length>0;
+  const fixRule = (fix: RuleFix) => { setSaveNotice(null); setItems(current=>applyRuleFix(current,fix,(day,base)=>({...newStudentItem(day,undefined,student?.grade),...base}),isLockedDay)); };
   const editorDay = editor?.kind === "routine" ? editor.day : editor?.kind === "item" ? items.find(item=>item.key===editor.key)?.dayOfWeek : undefined;
 
   const updateRoutine = <K extends keyof PlanRoutine>(
@@ -560,7 +567,7 @@ export function WeeklyPlanBuilder({
       <div className="planner-context-actions">
         {privateDrafts && <button type="button" className="button button-secondary" disabled={!analysisReady || workingCopy.phase!=="ready"} onClick={()=>setShowDraftPrint(true)}>پیش‌نمایش و چاپ پیش‌نویس</button>}
         {privateDrafts ? <span role="status">{workingCopy.status}</span> : <PlanSaveFeedback notice={saveNotice} saving={savingCurrent} matchesSubmission={Boolean(saveContext && saveContext.studentId === student?.student_id && saveContext.weekStart === weekStart && saveContext.planId === planId)} />}
-        <button type="button" className="button" onClick={event=>event.currentTarget.form?.requestSubmit(publishButton.current ?? undefined)} disabled={savingCurrent || periodEnded || hasOverlap || (!editableItems.length && !planId) || (privateDrafts && workingCopy.phase !== 'ready')}>{planStatus === "published" ? "انتشار دوباره تغییرات" : "انتشار برای دانش‌آموز"}</button>
+        <button type="button" className="button" onClick={event=>event.currentTarget.form?.requestSubmit(publishButton.current ?? undefined)} disabled={savingCurrent || periodEnded || hasOverlap || rulesBlocked || (!editableItems.length && !planId) || (privateDrafts && workingCopy.phase !== 'ready')}>{planStatus === "published" ? "انتشار دوباره تغییرات" : "انتشار برای دانش‌آموز"}</button>
       </div>
       </div>
       {privateDrafts && (workingCopy.warning || workingCopy.phase === 'error') && <div className="portal-card planner-draft-notice" aria-live="polite">
@@ -1034,6 +1041,7 @@ export function WeeklyPlanBuilder({
           )}
         />
         <input type="hidden" name="routines" value={JSON.stringify(routines)} />
+        <PlanRulesPanel report={rulesReport} onFix={fixRule} disabled={privateDrafts && workingCopy.phase !== 'ready'} />
         <div className="plan-publish-actions">
           <PlanSaveFeedback notice={saveNotice} saving={savingCurrent} matchesSubmission={Boolean(saveContext && saveContext.studentId === student?.student_id && saveContext.weekStart === weekStart && saveContext.planId === planId)} />
           <div className="plan-publish-buttons">
@@ -1052,7 +1060,7 @@ export function WeeklyPlanBuilder({
               className="button"
               name="status"
               value="published"
-              disabled={savingCurrent || periodEnded || hasOverlap || (!editableItems.length && !planId)}
+              disabled={savingCurrent || periodEnded || hasOverlap || rulesBlocked || (!editableItems.length && !planId)}
             >
               {planStatus === "published"
                 ? "انتشار دوباره تغییرات"
