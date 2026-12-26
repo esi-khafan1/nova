@@ -6,6 +6,7 @@ import { requireProfile } from "@/lib/auth";
 import { provinces, receiptImageType } from "@/lib/registration";
 import { parseRegistrationPage } from "@/lib/registration-pagination";
 import { parseAdminFinalCourse } from "@/lib/admin-final-course";
+import { isRenewalFollowupStatus, parseRenewalFollowupFilter } from "@/lib/renewal-followup";
 
 function directoryRedirect(fd: FormData, result: string): never {
   const params = new URLSearchParams(result);
@@ -16,6 +17,8 @@ function directoryRedirect(fd: FormData, result: string): never {
   if (typeof search === "string" && search.trim()) params.set("q", search.trim().slice(0, 120));
   if (typeof province === "string" && provinces.includes(province)) params.set("province", province);
   if (review === "continuation") params.set("review", "continuation");
+  const followup = parseRenewalFollowupFilter(fd.get("directory_followup"));
+  if (review === "continuation" && followup) params.set("followup", followup);
   if (typeof page === "string" && parseRegistrationPage(page) > 1) params.set("page", String(parseRegistrationPage(page)));
   redirect(`/dashboard/admin/registrations?${params}`);
 }
@@ -207,6 +210,21 @@ export async function continueStudentPlanServiceReview(fd: FormData) {
   if (error) directoryRedirect(fd, "review=continuation&error=plan-review");
   revalidateRegistrationPaths();
   directoryRedirect(fd, "review=continuation&plan_review_continued=1");
+}
+
+// Renewal follow-up status for the student's current review round (Sahar/owner, 2026-12-26).
+export async function setRenewalFollowup(fd: FormData) {
+  const { supabase } = await requireProfile(["admin"]);
+  const studentId = fd.get("student_id");
+  const planCount = Number(fd.get("review_plan_count"));
+  const status = fd.get("status");
+  if (typeof studentId !== "string" || !uuidPattern.test(studentId) || !Number.isInteger(planCount) || planCount < 4 || planCount % 4 !== 0 || !isRenewalFollowupStatus(status)) {
+    directoryRedirect(fd, "review=continuation");
+  }
+  const { error } = await supabase.rpc("admin_set_renewal_followup", { target_student_id: studentId, target_review_plan_count: planCount, new_status: status });
+  if (error) directoryRedirect(fd, "review=continuation");
+  revalidatePath("/dashboard/admin/registrations");
+  directoryRedirect(fd, "review=continuation");
 }
 
 // Admin uploads a renewal receipt (e.g. received on Telegram) for an active student in the review list.

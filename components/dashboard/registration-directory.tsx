@@ -16,7 +16,9 @@ import {
   continueStudentPlanServiceReview,
   approveRenewalAndContinue,
   uploadRenewalReceipt,
+  setRenewalFollowup,
 } from "@/app/dashboard/admin/registrations/actions";
+import { renewalFollowupFilterLabels, renewalFollowupFilters, renewalFollowupLabels, renewalFollowupStatuses, type RenewalFollowupFilter } from "@/lib/renewal-followup";
 import { ActivationSubmitButton } from "@/components/dashboard/activation-submit-button";
 import { AdminFinalCoursePicker } from "@/components/dashboard/admin-final-course-picker";
 import { CourseChangeSubmitButton } from "@/components/dashboard/course-change-submit-button";
@@ -25,9 +27,9 @@ import { RegistrationManagementButton } from "@/components/dashboard/registratio
 import "@/app/registration.css";
 
 export async function RegistrationDirectory({
-  audience, province, reviewOnly = false, search = "", pageParam,
+  audience, province, reviewOnly = false, search = "", pageParam, followup,
 }: {
-  audience: "admin"; province?: string; reviewOnly?: boolean; search?: string; pageParam?: string;
+  audience: "admin"; province?: string; reviewOnly?: boolean; search?: string; pageParam?: string; followup?: RenewalFollowupFilter;
 }) {
   const { supabase } = await requireProfile(["admin"]);
   let directory: Awaited<ReturnType<typeof loadRegistrationPage>>;
@@ -37,7 +39,7 @@ export async function RegistrationDirectory({
   let renewalsFailed = false;
   try {
     const [page, counselorResult] = await Promise.all([
-      loadRegistrationPage(supabase, {search, province, reviewOnly, page: parseRegistrationPage(pageParam)}),
+      loadRegistrationPage(supabase, {search, province, reviewOnly, page: parseRegistrationPage(pageParam), followup}),
       supabase.from("profiles").select("id,full_name,counselor_profiles!inner(approval_status)")
         .eq("role","counselor").eq("counselor_profiles.approval_status","approved").order("full_name"),
     ]);
@@ -53,21 +55,24 @@ export async function RegistrationDirectory({
     return <p className="portal-alert error" role="alert">وضعیت ثبت‌نام دریافت نشد. دوباره تلاش کن.</p>;
   }
 
-  const {rows, total, waiting, assigned, unassigned, review_count: reviewCount, page, pages} = directory;
-  function hrefFor(options: {page?: number; review?: boolean}) {
+  const {rows, total, waiting, assigned, unassigned, review_count: reviewCount, page, pages, followup_counts: followupCounts} = directory;
+  function hrefFor(options: {page?: number; review?: boolean; followup?: RenewalFollowupFilter | null}) {
     const params = new URLSearchParams();
     if (province) params.set("province", province);
     if (search) params.set("q", search);
     if (options.review ?? reviewOnly) params.set("review", "continuation");
+    const followupValue = options.followup === undefined ? followup : options.followup ?? undefined;
+    if ((options.review ?? reviewOnly) && followupValue) params.set("followup", followupValue);
     if (options.page && options.page > 1) params.set("page", String(options.page));
     return `/dashboard/admin/registrations${params.size ? `?${params}` : ""}`;
   }
-  const reviewHref = hrefFor({review: !reviewOnly});
+  const reviewHref = hrefFor({review: !reviewOnly, followup: null});
   const directoryContext = <>
     <input type="hidden" name="directory_search" value={search} />
     <input type="hidden" name="directory_province" value={province ?? ""} />
     <input type="hidden" name="directory_review" value={reviewOnly ? "continuation" : ""} />
     <input type="hidden" name="directory_page" value={page} />
+    <input type="hidden" name="directory_followup" value={followup ?? ""} />
   </>;
 
   return (
@@ -96,6 +101,7 @@ export async function RegistrationDirectory({
 
       <form className="registration-province-filter" method="get" action="/dashboard/admin/registrations">
         {reviewOnly && <input type="hidden" name="review" value="continuation" />}
+        {reviewOnly && followup && <input type="hidden" name="followup" value={followup} />}
         <label>جست‌وجوی دانش‌آموز یا مشاور
           <input type="search" name="q" maxLength={120} defaultValue={search} placeholder="نام، شماره موبایل یا نام مشاور" />
         </label>
@@ -107,6 +113,12 @@ export async function RegistrationDirectory({
         </label>
         <button className="button secondary" type="submit">نمایش دانش‌آموزان</button>
       </form>
+      {reviewOnly && followupCounts && <nav className="renewal-followup-tabs" aria-label="پیگیری تمدید">
+        <Link href={hrefFor({followup: null})} aria-current={!followup ? "page" : undefined}>همه {reviewCount.toLocaleString("fa-IR")}</Link>
+        {renewalFollowupFilters.map(filter => <Link key={filter} href={hrefFor({followup: filter})} aria-current={followup === filter ? "page" : undefined}>
+          {renewalFollowupFilterLabels[filter]} {(followupCounts[filter] ?? 0).toLocaleString("fa-IR")}
+        </Link>)}
+      </nav>}
       <div className="registration-summary" aria-label="خلاصه دانش‌آموزها">
         <span>فیش‌های منتظر تأیید و بدون مشاور <strong>{waiting.toLocaleString("fa-IR")}</strong></span>
         <span>{search ? "نتایج جست‌وجو" : province ? "دانش‌آموزهای این استان" : reviewOnly ? "دانش‌آموزهای نیازمند بررسی" : "کل دانش‌آموزها"} <strong>{total.toLocaleString("fa-IR")}</strong></span>
@@ -150,6 +162,27 @@ export async function RegistrationDirectory({
                       <small dir="ltr">
                         {row.telegram_id ? `@${row.telegram_id}` : "تلگرام ثبت نشده"}
                       </small>
+                      {reviewOnly && reviewPlanCount && (row.rounds_without_renewal ?? 0) >= 2 && (
+                        <span className="renewal-rounds-badge">{(row.rounds_without_renewal ?? 0).toLocaleString("fa-IR")} دور بدون تمدید</span>
+                      )}
+                      {reviewOnly && reviewPlanCount && <div className="renewal-followup">
+                        <strong>پیگیری تمدید</strong>
+                        <div className="renewal-followup-options">
+                          {renewalFollowupStatuses.map(status => {
+                            const current = (row.followup_status ?? "not_messaged") === status;
+                            return <form key={status} action={setRenewalFollowup}>
+                              {directoryContext}
+                              <input type="hidden" name="student_id" value={row.student_id} />
+                              <input type="hidden" name="review_plan_count" value={reviewPlanCount} />
+                              <input type="hidden" name="status" value={status} />
+                              <button type="submit" aria-pressed={current} disabled={current}>{renewalFollowupLabels[status]}</button>
+                            </form>;
+                          })}
+                        </div>
+                        {row.followup_at && <small>ثبت شد: {formatTehranPersianDay(row.followup_at)}{row.followup_by_name ? `، ${row.followup_by_name}` : ""}</small>}
+                        {row.previous_followup_status && <small>دور قبل: {renewalFollowupLabels[row.previous_followup_status]}{row.previous_followup_at ? `، ${formatTehranPersianDay(row.previous_followup_at)}` : ""}{row.previous_followup_by_name ? `، ${row.previous_followup_by_name}` : ""}</small>}
+                        <small>هر دور جدید از نو شروع می‌شه.</small>
+                      </div>}
                     </div></td>
                     <td data-label="پایه و رشته"><div className="registration-cell-content">
                       {row.grade ? `پایه ${row.grade.toLocaleString("fa-IR")}` : "—"}

@@ -1,10 +1,14 @@
 import type { RegistrationRow } from "@/lib/registration";
 import type { createClient } from "@/lib/supabase/server";
+import type { RenewalFollowupFilter, RenewalFollowupStatus } from "@/lib/renewal-followup";
 
 export type RegistrationPage = {
-  rows: (RegistrationRow & {review_plan_count: number | null; renewal_pending?: boolean; last_plan_week_start?: string | null; last_plan_saved_at?: string | null})[];
+  rows: (RegistrationRow & {review_plan_count: number | null; renewal_pending?: boolean; last_plan_week_start?: string | null; last_plan_saved_at?: string | null;
+    rounds_without_renewal?: number | null; followup_status?: RenewalFollowupStatus | null; followup_at?: string | null; followup_by_name?: string | null;
+    previous_followup_status?: RenewalFollowupStatus | null; previous_followup_at?: string | null; previous_followup_by_name?: string | null})[];
   total: number; waiting: number; assigned: number; unassigned: number;
   review_count: number; page: number; pages: number;
+  followup_counts?: Record<RenewalFollowupFilter, number> | null;
 };
 
 export function parseRegistrationPage(value?: string) {
@@ -13,10 +17,11 @@ export function parseRegistrationPage(value?: string) {
   return Number.isSafeInteger(parsed) ? Math.min(parsed, 2147483647) : 1;
 }
 
-export async function loadRegistrationPage(supabase: Awaited<ReturnType<typeof createClient>>, options: {search: string; province?: string; reviewOnly: boolean; page: number}): Promise<RegistrationPage> {
+export async function loadRegistrationPage(supabase: Awaited<ReturnType<typeof createClient>>, options: {search: string; province?: string; reviewOnly: boolean; page: number; followup?: RenewalFollowupFilter}): Promise<RegistrationPage> {
   const {data,error} = await supabase.rpc("admin_registration_directory_page", {
     search_query: options.search, province_filter: options.province ?? null,
     review_only: options.reviewOnly, requested_page: options.page,
+    ...(options.reviewOnly && options.followup ? {followup_filter: options.followup} : {}),
   });
   if (error || !data || !Array.isArray(data.rows)) throw new Error("Registration directory unavailable");
   return data as RegistrationPage;

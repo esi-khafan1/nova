@@ -3,6 +3,7 @@ import { hasSuperAdminAccess } from "@/lib/super-admin";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { RegistrationDirectory } from "@/components/dashboard/registration-directory";
 import { provinces } from "@/lib/registration";
+import { parseRenewalFollowupFilter } from "@/lib/renewal-followup";
 
 export default async function Registrations({
   searchParams,
@@ -73,7 +74,7 @@ export default async function Registrations({
       {params.renewal_reviewed && <p className="portal-alert success" role="status">فیش تمدید تأیید شد؛ پیام تمدید از پنل دانش‌آموز برداشته شد و شمارش برنامه‌ها از نو شروع می‌شود.</p>}
       {params.renewal_uploaded && <p className="portal-alert success" role="status">فیش ثبت شد؛ بعد از بررسی، «ادامهٔ خدمات تأیید شد» را بزن.</p>}
       {params.error === "renewal-upload" && <p className="portal-alert error" role="alert">ثبت فیش انجام نشد؛ دانش‌آموز باید فعال باشد، دوره‌اش مشخص باشد و فیش دیگری در انتظار نداشته باشد.</p>}
-      <RegistrationDirectory audience="admin" province={provinces.includes(params.province??"") ? params.province : undefined} reviewOnly={params.review === "continuation"} search={(params.q ?? "").trim().slice(0, 120)} pageParam={params.page} />
+      <RegistrationDirectory audience="admin" province={provinces.includes(params.province??"") ? params.province : undefined} reviewOnly={params.review === "continuation"} search={(params.q ?? "").trim().slice(0, 120)} pageParam={params.page} followup={parseRenewalFollowupFilter(params.followup)} />
     </DashboardShell>
   );
 }
