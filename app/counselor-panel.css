@@ -179,3 +179,10 @@
 .cp-exam-pdf-download{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:8px;background:#ff7a18;color:#fff!important;font-weight:700;font-size:14px;text-decoration:none}
 .cp-exam-pdf-download:hover{background:#e86a0c}
 @media(max-width:600px){.cp-exam-pdf-card li div{flex-direction:column;gap:4px}}
+/* Multi-chapter review boxes (Yas, 2026-12-26) */
+.counselor-portal .plan-review-chapters{border:1px solid #dbe5ef;border-radius:10px;padding:8px 10px;margin:0;min-width:0;display:grid;gap:2px;background:#fff}
+.counselor-portal .plan-review-chapters legend{font-size:12px;color:#496582;font-weight:700;padding:0 4px}
+.counselor-portal .plan-item-fields .plan-review-chapter{display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px;color:#15324f;cursor:pointer;line-height:1.6}
+.counselor-portal .plan-item-fields .plan-review-chapter input{width:18px;min-width:18px;height:18px;min-height:18px;padding:0;margin:0;accent-color:#1e5faf;flex:none}
+.counselor-portal .plan-item-fields .plan-review-chapter input:checked+span{font-weight:700}
+.counselor-portal .plan-review-chapters:disabled{opacity:.6}

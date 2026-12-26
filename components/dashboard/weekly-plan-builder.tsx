@@ -17,6 +17,7 @@ import { PlannerDraftPrint } from "@/components/dashboard/planner-draft-print";
 import { PlannerTopicEditor } from "@/components/dashboard/planner-topic-editor";
 import { PlannerBankChapterInput } from "@/components/dashboard/planner-bank-chapter-input";
 import { PlannerReviewSettings } from "@/components/dashboard/planner-review-settings";
+import { CHAPTER_MAX_LENGTH, chapterLabel, isMultiChapterReview, joinReviewChapters, splitReviewChapters } from "@/lib/review-chapters";
 import { PlanRulesPanel } from "@/components/dashboard/plan-rules-panel";
 import { applyRuleFix, checkPlanRules, rulesApply, type RuleFix } from "@/lib/plan-rules";
 import { normalizeReviewKind } from "@/lib/planner-review-settings";
@@ -639,7 +640,7 @@ export function WeeklyPlanBuilder({
                     <article className="plan-item-readonly" key={item.key} data-plan-item-key={item.key} hidden={editor?.kind !== "item" || editor.key !== item.key} tabIndex={-1}>
                       <strong>{item.subject}</strong>
                       <span>
-                        {item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : item.activityType === "exam" ? item.chapter || "بدون مبحث" : `${item.chapter || "بدون مبحث"} · `}{" "}
+                        {item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : item.activityType === "exam" ? item.chapter || "بدون مبحث" : `${chapterLabel(item.chapter, item.activityType) || "بدون مبحث"} · `}{" "}
                         {item.activityType !== "exam" && `${faNumber(item.durationMinutes)} دقیقه`}
                         {item.activityType === "practice_tests" &&
                           item.targetTestCount &&
@@ -668,7 +669,7 @@ export function WeeklyPlanBuilder({
                   {dayItems.map((item, index) => item.completed || item.locked ? (
                     <article className="plan-item-readonly" key={item.key} data-plan-item-key={item.key} hidden={editor?.kind !== "item" || editor.key !== item.key} tabIndex={-1}>
                       <strong>{item.activityType === externalSimulationActivity ? externalSimulationTitle : item.subject}</strong>
-                      <span>{item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : item.activityType === "exam" ? item.chapter || "بدون مبحث" : `${item.chapter || "بدون مبحث"} · `}{item.activityType !== "exam" && `${faNumber(item.durationMinutes)} دقیقه`}
+                      <span>{item.activityType === makeupActivity ? "" : item.activityType === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "ثبت نشده"} · ` : item.activityType === "exam" ? item.chapter || "بدون مبحث" : `${chapterLabel(item.chapter, item.activityType) || "بدون مبحث"} · `}{item.activityType !== "exam" && `${faNumber(item.durationMinutes)} دقیقه`}
                         {item.activityType === "practice_tests" && item.targetTestCount && ` · هدف ${faNumber(item.targetTestCount)} تست`}
                       </span>
                       {item.recommendedPublisher && <small>منبع پیشنهادی کنکور: {item.recommendedPublisher}</small>}
@@ -789,6 +790,28 @@ export function WeeklyPlanBuilder({
                           )}
                           {!itemBooks(item).length && <datalist id={`subjects-${item.key}`}><option value={externalSimulationTitle}/><option value={makeupTitle}/></datalist>}
                         </label>
+                        {item.activityType === "review" && chapters(item).length ? (
+                          <fieldset className="plan-field-chapter plan-review-chapters" disabled={!item.subject || Boolean(item.linkedExamId)}>
+                            <legend>فصل‌ها، برای مرور می‌شه چندتا انتخاب کرد</legend>
+                            {(()=>{
+                              const chosen = splitReviewChapters(item.chapter);
+                              const options = [...chapters(item), ...chosen.filter(chapter => !chapters(item).includes(chapter))];
+                              return options.map(chapter => {
+                                const checked = chosen.includes(chapter);
+                                const tooLong = !checked && joinReviewChapters([...chosen, chapter], chapters(item)).length > CHAPTER_MAX_LENGTH;
+                                return <label key={chapter} className="plan-review-chapter">
+                                  <input type="checkbox" checked={checked} disabled={tooLong} onChange={event => {
+                                    const next = event.target.checked ? [...chosen, chapter] : chosen.filter(value => value !== chapter);
+                                    const value = joinReviewChapters(next, chapters(item));
+                                    if (value !== item.chapter && !confirmTopicScope(item)) return;
+                                    updateItem(item.key, "chapter", value);
+                                  }}/>
+                                  <span>{chapter}</span>
+                                </label>;
+                              });
+                            })()}
+                          </fieldset>
+                        ) : (
                         <label className="plan-field-chapter">
                           فصل یا مبحث
                           {chapters(item).length ? (
@@ -825,6 +848,7 @@ export function WeeklyPlanBuilder({
                             />
                           )}
                         </label>
+                        )}
                         <label className="plan-field-activity">
                           نوع فعالیت
                           <select
@@ -838,6 +862,9 @@ export function WeeklyPlanBuilder({
                                 "activityType",
                                 activityType,
                               );
+                              if (activityType !== "review" && isMultiChapterReview(item.chapter, item.activityType)) {
+                                updateItem(item.key, "chapter", splitReviewChapters(item.chapter)[0] ?? "");
+                              }
                               updateItem(
                                 item.key,
                                 "targetTestCount",
@@ -918,7 +945,7 @@ export function WeeklyPlanBuilder({
                         )}
                         </>}
                         {privateDrafts && item.subject && ![externalSimulationActivity,makeupActivity].includes(item.activityType) && <PlannerReviewSettings subject={item.subject} grade={itemGrade(item)} field={student.study_field??null} extra={item.extra} onChange={extra=>updateItem(item.key,'extra',extra)}/>}
-                        {privateDrafts && item.activityType!==makeupActivity && item.activityType!==externalSimulationActivity && <div className="plan-field-topics"><PlannerTopicEditor key={`${item.key}:${item.subject}:${item.chapter}`} topics={item.topics??[]} onChange={topics=>updateItem(item.key,'topics',topics)} selection={{studentId:student.student_id,field:itemGrade(item)===9?'all':student.study_field??'all',grade:itemGrade(item),track:item.preparationTrack,subject:item.subject,chapter:item.chapter,weekStart,date:dayIso(weekStart,item.dayOfWeek),order:index*2+1,uses:items.map((other)=>({studentId:student.student_id,subject:other.subject,grade:itemGrade(other),chapter:other.chapter,date:dayIso(weekStart,other.dayOfWeek),order:items.filter(x=>x.dayOfWeek===other.dayOfWeek).findIndex(x=>x.key===other.key)*2,topicIds:(other.topics??[]).flatMap(topic=>topic.bankId?[topic.bankId]:[])}))}}/></div>}
+                        {privateDrafts && item.activityType!==makeupActivity && item.activityType!==externalSimulationActivity && !isMultiChapterReview(item.chapter,item.activityType) && <div className="plan-field-topics"><PlannerTopicEditor key={`${item.key}:${item.subject}:${item.chapter}`} topics={item.topics??[]} onChange={topics=>updateItem(item.key,'topics',topics)} selection={{studentId:student.student_id,field:itemGrade(item)===9?'all':student.study_field??'all',grade:itemGrade(item),track:item.preparationTrack,subject:item.subject,chapter:item.chapter,weekStart,date:dayIso(weekStart,item.dayOfWeek),order:index*2+1,uses:items.map((other)=>({studentId:student.student_id,subject:other.subject,grade:itemGrade(other),chapter:other.chapter,date:dayIso(weekStart,other.dayOfWeek),order:items.filter(x=>x.dayOfWeek===other.dayOfWeek).findIndex(x=>x.key===other.key)*2,topicIds:(other.topics??[]).flatMap(topic=>topic.bankId?[topic.bankId]:[])}))}}/></div>}
                         {item.activityType !== makeupActivity && <label className="plan-details">
                           {item.activityType==="exam"?"راهنمای طراح آزمون (فقط برای طراح)":"توضیح تکمیلی"}
                           <input

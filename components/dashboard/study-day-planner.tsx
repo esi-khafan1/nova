@@ -1,4 +1,5 @@
 "use client";
+import { chapterLabel } from "@/lib/review-chapters";
 import "@/app/study-day.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { togglePlanItemCompletion } from "@/app/dashboard/actions";
@@ -216,7 +217,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
       if (done.has(item.id)) return;
       const left = Math.max(0, item.duration_minutes - (timerMinutes.get(item.id) ?? 0));
       if (left < 5) return;
-      flexible.push({ id: item.id, itemId: item.id, label: item.chapter ? `${item.subject}، ${item.chapter}` : item.subject, minutes: left, tone: tones[index % tones.length] });
+      flexible.push({ id: item.id, itemId: item.id, label: item.chapter ? `${item.subject}، ${chapterLabel(item.chapter, item.activity_type)}` : item.subject, minutes: left, tone: tones[index % tones.length] });
     });
     for (const exam of dailyExams) {
       const start = tehranMinutes(Date.parse(exam.starts_at));
@@ -271,7 +272,7 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   const activeOtherDay = active?.item_id ? otherDayOf.get(active.item_id) : undefined;
   const shownOtherDays = otherDays.filter(day => otherTab === "before" ? day.offset < 0 : day.offset > 0)
     .sort((a, b) => otherTab === "before" ? b.offset - a.offset : a.offset - b.offset);
-  const itemLabel = (item: StudyItem) => item.chapter ? `${item.subject}، ${item.chapter}` : item.subject;
+  const itemLabel = (item: StudyItem) => item.chapter ? `${item.subject}، ${chapterLabel(item.chapter, item.activity_type)}` : item.subject;
 
   const confirmTarget = confirmItem ? items.find(item => item.id === confirmItem) ?? otherDays.flatMap(day => day.items).find(item => item.id === confirmItem) : undefined;
   const [testCount, setTestCount] = useState("");

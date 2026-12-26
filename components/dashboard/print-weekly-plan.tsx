@@ -1,4 +1,5 @@
 import { makeupActivity } from "@/lib/makeup-plan-box";
+import { chapterLabel } from "@/lib/review-chapters";
 import { externalSimulationActivity, externalSimulationTitle, simulationProvider } from "@/lib/external-simulation";
 import Link from "next/link";
 import { displayPublishedTopic } from "@/lib/planner-published-topics";
@@ -189,7 +190,7 @@ export function PrintWeeklyPlan({plan,student,counselorName,backHref,visibleDays
                           </FitText>
                         </div>
                         <FitText basePt={8.5} className="print-activity-chapter">
-                          {item.activity_type === makeupActivity ? "" : item.activity_type === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "نامشخص"}` : [item.chapter || "مبحث آزاد",...(item.topics??[]).map(displayPublishedTopic)].join(" · ")}
+                          {item.activity_type === makeupActivity ? "" : item.activity_type === externalSimulationActivity ? `برگزارکننده: ${simulationProvider(item.subject) ?? "نامشخص"}` : [chapterLabel(item.chapter, item.activity_type) || "مبحث آزاد",...(item.topics??[]).map(displayPublishedTopic)].join(" · ")}
                         </FitText>
                         <FitText basePt={8.5} className="print-activity-summary">
                           {item.activity_type === externalSimulationActivity || item.activity_type === makeupActivity ? `${item.duration_minutes.toLocaleString("fa-IR")} دقیقه` : durationText}
