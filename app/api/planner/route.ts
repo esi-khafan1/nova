@@ -15,6 +15,8 @@ const operations = new Set([
   'planner_list_topics', 'planner_topic_history', 'planner_list_topic_chapters',
   // Annual study budget: each RPC checks the caller is the assigned counselor.
   'study_budget_save', 'study_budget_set_chapter', 'study_budget_remove',
+  // Daily wake times of an assigned student (migration 288).
+  'counselor_student_wake_times',
 ]);
 const maxBytes = 6 * 1024 * 1024;
 const response = (body: unknown, status = 200) => Response.json(body, {status, headers: {'Cache-Control': 'no-store'}});

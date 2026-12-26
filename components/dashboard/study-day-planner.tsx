@@ -3,7 +3,9 @@ import { chapterLabel } from "@/lib/review-chapters";
 import "@/app/study-day.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { togglePlanItemCompletion } from "@/app/dashboard/actions";
-import { loadStudyTimerToday, syncStudyTimer } from "@/app/dashboard/student/study-timer-actions";
+import { loadStudyTimerToday, loadWakeTime, saveWakeTime, syncStudyTimer } from "@/app/dashboard/student/study-timer-actions";
+import { WakeClockCard } from "@/components/dashboard/wake-clock-card";
+import { isWakeMinutes } from "@/lib/wake-time";
 import { MAX_SYNC_EVENTS, applyEvents, newSessionId, readQueue, writeQueue, type TimerEvent, type TimerEventKind } from "@/lib/study-timer-local";
 import { PRESENCE_SAMPLE_MS, initialTracker, observePresence } from "@/lib/study-presence";
 import {
@@ -58,6 +60,39 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   useEffect(() => { if (loadedSettings) localStorage.setItem(storageKey, JSON.stringify(saved)); }, [saved, loadedSettings, storageKey]);
   const settings = saved.settings;
   const setSettings = (patch: Partial<ScheduleSettings>) => setSaved(previous => ({ ...previous, settings: { ...previous.settings, ...patch } }));
+
+  // Daily wake time (migration 288): asked once a day with the clock card, then kept
+  // on the server so the counselor sees it. A failed load shows no card (silent).
+  const [wakeAsk, setWakeAsk] = useState<number | null>(null);
+  const wakeRecorded = useRef(false);
+  const wakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!loadedSettings) return;
+    let alive = true;
+    loadWakeTime().then(result => {
+      if (!alive || !result.ok) return;
+      if (isWakeMinutes(result.data.today_minutes)) { wakeRecorded.current = true; const wake = result.data.today_minutes; setSaved(previous => ({ ...previous, settings: { ...previous.settings, wake } })); }
+      else setWakeAsk(isWakeMinutes(result.data.last_minutes) ? result.data.last_minutes : readSaved(storageKey).settings.wake);
+    }).catch(() => { /* offline: no card */ });
+    return () => { alive = false; };
+  }, [loadedSettings, storageKey]);
+  useEffect(() => () => { if (wakeTimer.current) clearTimeout(wakeTimer.current); }, []);
+  async function recordWake(minutes: number) {
+    try {
+      const result = await saveWakeTime(minutes);
+      if (!result.ok) return false;
+      wakeRecorded.current = true;
+      setSettings({ wake: minutes });
+      setWakeAsk(null);
+      return true;
+    } catch { return false; }
+  }
+  function changeWake(minutes: number) {
+    setSettings({ wake: minutes });
+    if (!wakeRecorded.current) return;
+    if (wakeTimer.current) clearTimeout(wakeTimer.current);
+    wakeTimer.current = setTimeout(() => { saveWakeTime(minutes).catch(() => { /* retried on next change */ }); }, 800);
+  }
 
   // Offline-first timer (migration 272): actions apply on the device at once and are
   // queued; the queue syncs silently in the background. No connection text in the UI.
@@ -299,10 +334,11 @@ export function StudyDayPlanner({ items, done, exams, dailyExams, routines, stud
   );
 
   return <section className="sd-planner" aria-label="برنامهٔ امروز من و حالت تمرکز">
+    {wakeAsk !== null && <WakeClockCard initialMinutes={wakeAsk} onSave={recordWake}/>}
     <div className="sd-strip">
       <div className="sd-heading"><h3>برنامهٔ امروز من</h3><p>باکس‌های مشاورت، چیده‌شده بین بیداری تا پایان روز</p></div>
       <div className="sd-controls">
-        {timeInput("بیداری", settings.wake, wake => setSettings({ wake }))}
+        {timeInput("بیداری", settings.wake, changeWake)}
         {timeInput("پایان", settings.end, end => setSettings({ end }))}
         <button type="button" className="sd-replan" onClick={() => setSaved(previous => ({ ...previous, anchor: { day: today, minutes: tehranMinutes(serverNow) } }))}>دوباره بچین</button>
         <div className="sd-stat"><span>مطالعهٔ امروز</span><strong>{fa(studiedToday)} از {fa(plannedToday)} دقیقه</strong></div>

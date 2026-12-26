@@ -1,0 +1,19 @@
+.trial-plans { display: grid; gap: 16px; min-width: 0; }
+.trial-plans h1 { margin: 0; font-size: 24px; color: #15324f; }
+.trial-lead, .trial-since, .trial-note { margin: 0; font-size: 13px; color: #496582; line-height: 1.9; }
+.trial-counselor { display: grid; gap: 10px; padding: 18px 20px; border: 1px solid #ccddf3; border-radius: 14px; background: #fff; min-width: 0; }
+.trial-counselor h2 { margin: 0; font-size: 17px; color: #15324f; }
+.trial-student { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 170px; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #ccddf3; border-radius: 10px; background: #f8fbff; min-width: 0; }
+.trial-student-name { display: grid; gap: 4px; min-width: 0; }
+.trial-student-name strong { color: #15324f; overflow-wrap: anywhere; }
+.trial-student-name span { font-size: 13px; color: #496582; }
+.trial-status { font-weight: 700; font-size: 14px; }
+.trial-status-published { color: #0f7a4a; }
+.trial-status-draft { color: #aa4307; }
+.trial-status-none { color: #496582; }
+.trial-open { grid-column: 3; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; border: 1px solid #ffc89e; border-radius: 10px; background: #fff5ed; color: #aa4307; font-weight: 700; text-decoration: none; }
+@media (max-width: 700px) {
+  .trial-counselor { padding: 14px; }
+  .trial-student { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .trial-open { grid-column: 1; }
+}

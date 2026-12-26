@@ -84,3 +84,19 @@ export async function syncStudyTimer(events: unknown): Promise<TimerResult<Timer
   const { data, error } = await auth.supabase.rpc("study_timer_sync", { events: clean });
   return error ? failure(error.code) : { ok: true, data: data as TimerToday };
 }
+
+export type WakeState = { today: string; today_minutes: number | null; last_minutes: number | null };
+
+/** Today's recorded wake time and the latest one (migration 288). */
+export async function loadWakeTime(): Promise<TimerResult<WakeState>> {
+  const auth = await student(); if (!auth) return OFFLINE; const { supabase } = auth;
+  const { data, error } = await supabase.rpc("student_wake_time_state");
+  return error ? failure(error.code) : { ok: true, data: data as WakeState };
+}
+
+export async function saveWakeTime(minutes: number): Promise<TimerResult<WakeState>> {
+  const auth = await student(); if (!auth) return OFFLINE; const { supabase } = auth;
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1439) return { ok: false, error: "invalid" };
+  const { data, error } = await supabase.rpc("student_set_wake_time", { target_minutes: minutes });
+  return error ? failure(error.code) : { ok: true, data: data as WakeState };
+}

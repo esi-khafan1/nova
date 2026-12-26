@@ -1,0 +1,22 @@
+const assert = require("node:assert/strict");
+const { roundWakeMinutes, splitWakeMinutes, joinWakeMinutes, dialValue, isWakeMinutes, lastSevenDays } = require("../lib/wake-time.ts");
+assert.equal(roundWakeMinutes(7 * 60 + 12), 7 * 60 + 10);
+assert.equal(roundWakeMinutes(1439), 1435);
+assert.deepEqual(splitWakeMinutes(7 * 60 + 10), { hour: 7, minute: 10, pm: false });
+assert.deepEqual(splitWakeMinutes(0), { hour: 12, minute: 0, pm: false });
+assert.deepEqual(splitWakeMinutes(12 * 60 + 30), { hour: 12, minute: 30, pm: true });
+assert.equal(joinWakeMinutes(12, 0, false), 0);
+assert.equal(joinWakeMinutes(12, 30, true), 12 * 60 + 30);
+assert.equal(joinWakeMinutes(7, 10, false), 430);
+assert.equal(joinWakeMinutes(1, 5, true), 13 * 60 + 5);
+// dial: up is 12 / 0, right is 3 / 15, down is 6 / 30, left is 9 / 45 (y grows downward)
+assert.equal(dialValue(0, -100, "hour"), 12);
+assert.equal(dialValue(100, 0, "hour"), 3);
+assert.equal(dialValue(0, 100, "hour"), 6);
+assert.equal(dialValue(-100, 0, "minute"), 45);
+assert.equal(dialValue(0, -100, "minute"), 0);
+assert.equal(isWakeMinutes(430), true);
+assert.equal(isWakeMinutes(1440), false);
+assert.equal(isWakeMinutes(null), false);
+assert.deepEqual(lastSevenDays("2026-03-01"), ["2026-03-01", "2026-02-28", "2026-02-27", "2026-02-26", "2026-02-25", "2026-02-24", "2026-02-23"]);
+console.log("wake-time ok");

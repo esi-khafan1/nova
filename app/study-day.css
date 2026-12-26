@@ -122,3 +122,26 @@
 .sd-other-day{display:flex;flex-direction:column;gap:8px}
 .sd-other-day h5{margin:4px 0 0;font-size:13px;color:var(--sd-blue)}
 .sd-from{align-self:flex-end;margin-top:-12px;padding:3px 12px;border-radius:999px;background:#24497a;color:#ffd9b8;font-size:12px;font-weight:700}
+
+/* Daily wake-time card (migration 288) */
+.wake-card { display: grid; justify-items: center; gap: 10px; margin-bottom: 14px; padding: 18px 16px; border: 1px solid #ccddf3; border-radius: 16px; background: #fff; color: #15324f; min-width: 0; }
+.wake-card h3 { justify-self: stretch; margin: 0; font-size: 17px; text-align: right; }
+.wake-sub { justify-self: stretch; margin: 0; font-size: 12px; color: #496582; text-align: right; }
+.wake-readout { display: flex; align-items: center; gap: 2px; font-size: 34px; font-weight: 800; }
+.wake-readout button { padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: #15324f; font: inherit; cursor: pointer; }
+.wake-readout button.on { background: #eef5ff; color: #1e5faf; }
+.wake-ampm { display: flex; gap: 8px; }
+.wake-ampm button { min-width: 72px; min-height: 32px; padding: 4px 14px; border: 1px solid #ccddf3; border-radius: 16px; background: #fff; color: #15324f; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.wake-ampm button.on { border-color: #1e5faf; background: #1e5faf; color: #fff; }
+.wake-dial { width: min(280px, 100%); height: auto; touch-action: none; user-select: none; cursor: pointer; }
+.wake-face { fill: #eef5ff; stroke: #ccddf3; stroke-width: 2; }
+.wake-tick { stroke: #496582; stroke-width: 2; }
+.wake-num { fill: #15324f; font-size: 15px; font-family: inherit; }
+.wake-num.on { fill: #fff; font-weight: 800; }
+.wake-pick { fill: #1e5faf; }
+.wake-hand-hour { stroke: #15324f; stroke-width: 6; stroke-linecap: round; }
+.wake-hand-minute { stroke: #1e5faf; stroke-width: 4; stroke-linecap: round; }
+.wake-center { fill: #15324f; }
+.wake-hint { margin: 0; font-size: 12px; color: #496582; }
+.wake-save { justify-self: stretch; min-height: 46px; border: 0; border-radius: 12px; background: #ff7a18; color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.wake-save:disabled { opacity: .6; cursor: wait; }

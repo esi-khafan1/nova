@@ -186,3 +186,6 @@
 .counselor-portal .plan-item-fields .plan-review-chapter input{width:18px;min-width:18px;height:18px;min-height:18px;padding:0;margin:0;accent-color:#1e5faf;flex:none}
 .counselor-portal .plan-item-fields .plan-review-chapter input:checked+span{font-weight:700}
 .counselor-portal .plan-review-chapters:disabled{opacity:.6}
+/* Student's recorded wake times, last 7 days (migration 288) */
+.wake-strip{display:grid;gap:6px;margin-top:18px;padding-top:16px;border-top:2px solid #ccddf3;min-width:0}.wake-strip h4{margin:0;font-size:14px;color:#15324f}.wake-strip p{margin:0;font-size:12px;color:#496582;line-height:1.8}.wake-strip-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:6px}.wake-strip-day{display:grid;justify-items:center;gap:6px;padding:10px 6px;border:1px solid #ccddf3;border-radius:10px;background:#f8fbff;min-width:0}.wake-strip-day span{font-size:12px;color:#496582;text-align:center;overflow-wrap:anywhere}.wake-strip-day strong{font-size:15px;color:#15324f}.wake-strip-day strong.empty{color:#496582}
+@media(max-width:700px){.wake-strip-days{grid-template-columns:repeat(3,minmax(0,1fr))}}

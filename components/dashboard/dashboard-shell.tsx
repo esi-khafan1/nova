@@ -143,6 +143,7 @@ export function DashboardShell({
     ...(role === "admin"
       ? [
           {href:"/dashboard/admin/registrations",label:"خدمات دانش‌آموزان",icon:"admin" as const},
+          {href:"/dashboard/admin/trial-plans",label:"برنامهٔ مشاورهای تازه",icon:"admin" as const},
           ...(isSuperAdmin ? [
             {href:"/dashboard/admin/courses",label:"دوره‌ها",icon:"admin" as const},
             {href:"/dashboard/admin/biology-notes",label:"قیمت جزوه‌ها",icon:"admin" as const},

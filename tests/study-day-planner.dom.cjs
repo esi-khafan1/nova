@@ -9,6 +9,8 @@ const {createRoot}=require('react-dom/client');
   b.onResolve({filter:/^@\/app\/dashboard\/(actions|student\/study-timer-actions)$/},a=>({path:a.path,namespace:'mock'}));
   b.onLoad({filter:/.*/,namespace:'mock'},a=>({loader:'js',contents:a.path.endsWith('/actions')?'export const togglePlanItemCompletion=async(...args)=>{globalThis.calls.push(["complete",...args]);return {ok:true}};':`
    const now=()=>new Date().toISOString();
+   export const loadWakeTime=async()=>({ok:true,data:{today:"2026-12-16",today_minutes:globalThis.wakeToday===undefined?420:globalThis.wakeToday,last_minutes:420}});
+   export const saveWakeTime=async(m)=>{globalThis.calls.push(["wake",m]);return {ok:true,data:{today:"2026-12-16",today_minutes:m,last_minutes:m}}};
    export const loadStudyTimerToday=async()=>({ok:true,data:{today:"2026-12-16",server_now:now(),sessions:globalThis.sessions}});
    export const startStudyTimer=async(itemId,label,planned)=>{globalThis.calls.push(["start",itemId,label,planned]);const s={id:"00000000-0000-4000-8000-000000000001",item_id:itemId,label,study_day:"2026-12-16",planned_minutes:planned,started_at:new Date(Date.now()-60000*50).toISOString(),paused_at:null,paused_seconds:0,ended_at:null,end_reason:null,studied_seconds:3000};globalThis.sessions=[s];return {ok:true,data:s}};
    export const pauseStudyTimer=async(id)=>{globalThis.calls.push(["pause",id]);globalThis.sessions=globalThis.sessions.map(s=>({...s,paused_at:now()}));return {ok:true,data:globalThis.sessions[0]}};
@@ -70,9 +72,17 @@ const {createRoot}=require('react-dom/client');
  // Overflow is never silent.
  global.sessions=[];
  dom.window.localStorage.setItem('nova-study-day:student',JSON.stringify({settings:{wake:18*60,end:22*60}}));
+ global.wakeToday=18*60;
  await act(async()=>root.unmount());
  const root2=createRoot(document.getElementById('root'));await act(async()=>root2.render(React.createElement(m.exports.StudyDayPlanner,{...props,key:'tight'})));
  assert.match(document.querySelector('.sd-overflow').textContent,/دقیقه از باکس‌های امروز جا نشد/);
  assert.match(document.querySelector('.sd-overflow').textContent,/پایان روز/);
- await act(async()=>root2.unmount());dom.window.close();console.log('PASS: study day planner, focus timer, confirm step, free timer, overflow');
+ global.wakeToday=null;
+ await act(async()=>root2.unmount());
+ const root3=createRoot(document.getElementById('root'));await act(async()=>root3.render(React.createElement(m.exports.StudyDayPlanner,{...props,key:'wake'})));
+ assert.match(document.querySelector('.wake-card').textContent,/امروز ساعت چند بیدار شدی/);
+ await act(async()=>document.querySelector('.wake-save').click());
+ assert.deepEqual(calls.at(-1),['wake',420]);
+ assert.equal(document.querySelector('.wake-card'),null);
+ await act(async()=>root3.unmount());dom.window.close();console.log('PASS: study day planner, focus timer, confirm step, free timer, overflow');
 })().catch(e=>{console.error(e);process.exitCode=1;dom.window.close()});

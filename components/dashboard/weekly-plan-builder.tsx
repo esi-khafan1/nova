@@ -23,6 +23,7 @@ import { applyRuleFix, checkPlanRules, rulesApply, type RuleFix } from "@/lib/pl
 import { normalizeReviewKind } from "@/lib/planner-review-settings";
 import { usePlannerSpacedReviews } from "@/components/dashboard/use-planner-spaced-reviews";
 import { usePlannerWorkingCopy } from "@/components/dashboard/use-planner-working-copy";
+import { CounselorWakeStrip } from "@/components/dashboard/counselor-wake-strip";
 import { plannerGridToItems, plannerItemsToGrid, type PlannerTopic } from "@/lib/planner-grid";
 import {
   activityTypes,
@@ -1028,6 +1029,7 @@ export function WeeklyPlanBuilder({
           <label>ساعت خواب<input type="time" value={typeof weekExtra.sleepTime==='string'?weekExtra.sleepTime:''} onChange={e=>setWeekExtra(current=>({...current,sleepTime:e.target.value}))}/></label>
           <label>محدودیت استفاده از موبایل<input value={typeof weekExtra.mobileLimit==='string'?weekExtra.mobileLimit:''} maxLength={100} onChange={e=>setWeekExtra(current=>({...current,mobileLimit:e.target.value}))} placeholder="مثلاً روزی یک ساعت"/></label>
         </div>
+        <CounselorWakeStrip studentId={student.student_id}/>
       </details>}
       <details className="portal-card planner-fold"><summary>قالب‌های هفته</summary><PlannerWeekTemplates key={`templates:${student.student_id}:${weekStart}:${planId}`} weekStart={weekStart} items={items} routines={routines} lockedDays={weekDays.map((_, day)=>isLockedDay(day))} onApply={(nextItems,nextRoutines)=>{setSaveNotice(null);const existingKeys=new Set(items.map(item=>item.key));setItems(nextItems.map(item=>existingKeys.has(item.key)?item:{...item,extra:normalizeReviewKind(item.extra,item.subject,itemGrade(item),student.study_field??null)}));setRoutines(nextRoutines);setEditor(null)}} /></details>
       <details className="portal-card planner-fold"><summary>تحلیل و مرورها</summary>{analysisReady ? <PlannerAnalysis weekStart={weekStart} grid={weekGrid} /> : <div className="portal-alert error" role="status">برای نمایش تحلیل، مقادیر فعالیت‌ها را معتبر کن.</div>}
