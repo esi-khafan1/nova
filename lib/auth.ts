@@ -1,7 +1,8 @@
 import { hasConfirmedContact } from "@/lib/phone-auth";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { getRequestClient, getRequestUser } from "@/lib/supabase/request-auth";
+import { getRequestClient, getRequestUser, isAuthUnreachable } from "@/lib/supabase/request-auth";
+import { TRANSIENT_AUTH_ERROR } from "@/lib/transient-auth";
 export type AppRole = "student" | "counselor" | "exam_designer" | "admin" | "content_manager" | "support_agent";
 export type CurrentProfile = {
   id: string;
@@ -23,20 +24,37 @@ export type CurrentProfile = {
 const getOwnProfile = cache(async () => {
   const supabase = await getRequestClient();
   const started = performance.now();
-  const { data } = await supabase.rpc("own_dashboard_profile").maybeSingle();
+  const { data, error } = await supabase.rpc("own_dashboard_profile").maybeSingle();
   if (process.env.AUTH_PERF_LOG === "1") {
     console.info(JSON.stringify({ event: "auth_timing", operation: "profile", ms: Math.round(performance.now() - started) }));
   }
-  return { supabase, profile: data as CurrentProfile | null };
+  return { supabase, profile: data as CurrentProfile | null, profileFailed: Boolean(error) };
 });
 const getRequestProfile = cache(async () => {
   // The own-row RPC derives auth.uid() inside PostgreSQL, so it can start
   // alongside getUser. Never authorize until fresh getUser has also succeeded.
-  const [{ user }, { supabase, profile }] = await Promise.all([
+  const [{ user, unreachable }, { supabase, profile, profileFailed }] = await Promise.all([
     getRequestUser(), getOwnProfile(),
   ]);
-  if (!user || !profile || profile.id !== user.id) redirect("/auth/sign-in");
-  return { supabase, user, profile };
+  if (user && profile && profile.id === user.id) return { supabase, user, profile };
+  // A failed lookup is not a sign-out (2026-12-28: a student was sent to the
+  // sign-in page mid-exam while a fresh server instance was starting). Retry,
+  // and if Supabase is still unreachable throw instead of redirecting, so
+  // actions keep their client state and pages show the dashboard error box.
+  if (unreachable || (user && profileFailed)) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+      const [{ data: fresh, error: userError }, { data: row, error: rowError }] = await Promise.all([
+        supabase.auth.getUser(), supabase.rpc("own_dashboard_profile").maybeSingle(),
+      ]);
+      const freshUser = fresh?.user ?? null;
+      const freshProfile = row as CurrentProfile | null;
+      if (freshUser && freshProfile && freshProfile.id === freshUser.id) return { supabase, user: freshUser, profile: freshProfile };
+      if (!isAuthUnreachable(userError) && !(freshUser && rowError)) redirect("/auth/sign-in");
+    }
+    throw new Error(TRANSIENT_AUTH_ERROR);
+  }
+  redirect("/auth/sign-in");
 });
 
 export type HeaderAccount = { name: string; role: AppRole };

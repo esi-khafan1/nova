@@ -1,4 +1,5 @@
 import {SupportWidget} from "@/components/support/widget";
+import { DeploymentSkewReload } from "@/components/system/deployment-skew-reload";
 import type { Metadata } from "next";
 import "@fontsource-variable/estedad";
 import "./globals.css";
@@ -25,5 +26,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fa" dir="rtl"><body>{children}<SupportWidget/></body></html>;
+  return <html lang="fa" dir="rtl"><body><DeploymentSkewReload/>{children}<SupportWidget/></body></html>;
 }

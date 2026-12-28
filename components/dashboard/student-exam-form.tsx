@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { floatingRemainingSeconds, replaceBookletAnswers, type FloatingExamSession } from "@/lib/floating-exams";
 import { updateFloatingExamProgress } from "@/app/dashboard/exams/actions";
+import { isDeploymentSkewError, reloadOnceForSkew } from "@/lib/transient-auth";
 import { submitExam } from "@/app/dashboard/exams/actions";
 import { toPersianDigits } from "@/lib/persian-date";
 import type { ExamBooklet } from "@/lib/exams";
@@ -108,7 +109,7 @@ export function StudentExamForm({
         serverClock.current={stamp:Date.parse(result.session.server_now),received:performance.now()};
         setProgressError("");
         try {localStorage.setItem(storageKey,JSON.stringify({answers,bookletIndex:index,instance:session.started_at,pending:false}));} catch {}
-      } catch {setProgressError("ارتباط برای ذخیرهٔ خودکار برقرار نشد. پاسخ‌ها در این صفحه محفوظ‌اند؛ اتصال را بررسی کن.");}
+      } catch(error) {if(isDeploymentSkewError(error) && reloadOnceForSkew()) return; setProgressError("ارتباط برای ذخیرهٔ خودکار برقرار نشد. پاسخ‌ها در این صفحه محفوظ‌اند؛ اتصال را بررسی کن.");}
     },600);
     return ()=>window.clearTimeout(timer);
   },[answers,currentBookletIndex,examId,storageKey,session,submitting,advancing,retrySave]);
@@ -238,7 +239,7 @@ export function StudentExamForm({
         setSession(next);setAnswers(next.answers);setCurrentBookletIndex(next.current_booklet_index);
         setBookletStartedAt(Date.parse(next.booklet_started_at));setProgressError("");
         setShowConfirmModal(false);setModalForTimeout(false);
-      } catch {setProgressError("ارتباط برقرار نشد؛ دوباره تلاش کن.");}
+      } catch(error) {if(isDeploymentSkewError(error) && reloadOnceForSkew()) return; setProgressError("ارتباط برقرار نشد؛ دوباره تلاش کن.");}
       finally {setAdvancing(false);}
       return;
     }

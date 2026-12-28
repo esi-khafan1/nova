@@ -18,5 +18,6 @@ export const getRequestUser = cache(async () => {
 
 export function isAuthUnreachable(error: unknown): boolean {
   const e = error as { name?: string; status?: number } | null | undefined;
-  return Boolean(e && (e.name === "AuthRetryableFetchError" || e.status === 0));
+  // 5xx from Auth (gateway/timeout while a server or Supabase restarts) is transient too.
+  return Boolean(e && (e.name === "AuthRetryableFetchError" || e.status === 0 || (typeof e.status === "number" && e.status >= 500)));
 }

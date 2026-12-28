@@ -78,3 +78,5 @@ Roles (`public.app_role`): `student`, `counselor`, `admin`, `content_manager`, `
 - Repo migrations drift from production (see §4).
 - Possible speed work: cache the home page, narrow the middleware matcher (branches `perf/*` exist).
 - `docs/` files predate many changes; prefer code + live schema when they disagree.
+
+- **Rolling deploy / transient auth (2026-12-28)**: the site runs on several instances behind a load balancer, so code must stay stateless. `lib/auth.ts` `getRequestProfile` never redirects to sign-in on a failed lookup: it retries twice and then throws `NOVA_TRANSIENT_AUTH` (`lib/transient-auth.ts`); actions surface it to the client's own catch, pages show `app/error.tsx` (owner-approved text «اتصال لحظه‌ای قطع شد. / چند ثانیه دیگه صفحه رو دوباره باز کن. / تلاش دوباره»). Auth 5xx counts as unreachable (middleware too). `next.config.ts` sets `deploymentId`/build id from `NEXT_DEPLOYMENT_ID` or the git sha; `DeploymentSkewReload` (root layout), the error boundaries and the exam form reload once (30 s guard) on chunk / "Failed to find Server Action" errors. Exam timer and answers are server-side plus localStorage, so a reload loses nothing.
