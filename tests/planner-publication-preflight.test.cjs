@@ -13,12 +13,14 @@ const assert=require('node:assert/strict'),esbuild=require('esbuild');
  const fresh=async(c)=>{assert.deepEqual(c,ctx);if(failLoad)throw Error('fresh data unavailable');return {today:'2027-01-01',plan,planUpdatedAt:version,completed,extras}};
  const events=[];const session=createPlannerDraftSession({transport,onEvent:e=>events.push(e),delayMs:100000,preparePublication:createPlannerPublicationPreflight(fresh)});
  assert.equal(await session.open(ctx,input),true);session.update(input);
- assert.equal(await session.publish(),null);assert.equal(publishCount,0);assert.equal(draft.snapshot.editor.grid[0][0].durationMinutes,90,'blocked edit remains in private draft');
- assert.ok(events.some(e=>e.type==='error'&&e.operation==='publish'&&/پیش‌نویس حفظ شد/.test(e.error.message)));
  const corrected=structuredClone(input);corrected.editor.grid[0][0].durationMinutes=60;corrected.items[0].durationMinutes=60;session.update(corrected);
  failLoad=true;assert.equal(await session.publish(),null);assert.equal(publishCount,0);assert.equal(draft.snapshot.title,'خصوصی','fresh-load failure retains the draft');failLoad=false;
  version='2027-01-01T09:00:00.123457Z';assert.equal(await session.publish(),null);assert.equal(publishCount,0,'stale plan cannot publish');version=base;
  assert.equal(await session.publish(),'p');assert.equal(publishCount,1);assert.equal(published.title,'خصوصی');assert.equal(published.editor.grid[0][0].completed,true,'fresh progress is persisted before publication');
  assert.equal(published.items[0].id,'i');assert.equal(published.items[0].sourceItemId,'i');assert.equal(plan.title,'قدیمی','synthetic live plan was not mutated');session.dispose();
+ // 2026-12-31: a ticked box edited in the draft is put back exactly as published; publication proceeds.
+ publishCount=0;const again=createPlannerDraftSession({transport,onEvent:()=>{},delayMs:100000,preparePublication:createPlannerPublicationPreflight(fresh)});
+ assert.equal(await again.open(ctx,input),true);again.update(input);
+ assert.equal(await again.publish(),'p');assert.equal(publishCount,1);assert.equal(published.editor.grid[0][0].durationMinutes,60,'ticked box restored from the server');again.dispose();
  console.log('PASS: session preflight blocks stale edits and durably saves fresh state before exact revision publication');
 })().catch(error=>{console.error(error);process.exitCode=1});

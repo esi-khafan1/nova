@@ -48,7 +48,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),esbuild=require
   await a.focus();await page.keyboard.press('Alt+ArrowLeft');await page.waitForFunction(()=>window.current[1].some(b=>b&&b.key==='a'));
   assert.equal(await page.evaluate(()=>window.current[1][0].id),'db-a');assert.equal(await page.evaluate(()=>window.current[1][0].sourceItemId),'db-a');assert.equal(await page.evaluate(()=>window.current[1][0].sourceDayOfWeek),0);
   await page.getByRole('button',{name:'بازگرداندن تغییر'}).click();assert.equal(await page.evaluate(()=>window.current[0][0].key),'a');
-  const protectedBlock=page.locator('.block').filter({hasText:'محافظت‌شده'});await protectedBlock.focus();await page.keyboard.press('Delete');assert.equal(await page.evaluate(()=>window.current[0][1].key),'locked');
+  const protectedBlock=page.locator('.block').nth(1);await protectedBlock.focus();await page.keyboard.press('Delete');assert.equal(await page.evaluate(()=>window.current[0][1].key),'locked');
   await page.locator('.day').first().getByRole('button',{name:/گزینه‌های روز/}).click();await page.locator('.day').first().getByRole('button',{name:'کپی روز'}).click();if(width<=700)await page.getByRole('group',{name:'انتخاب روز'}).locator('button').nth(2).click();await page.locator('.day').nth(2).getByRole('button',{name:/گزینه‌های روز/}).click();await page.locator('.day').nth(2).getByRole('button',{name:'چسباندن روز'}).click();
   assert.equal(await page.evaluate(()=>window.current[2].length),2);assert.ok(await page.evaluate(()=>window.current[2].every(x=>!x.id&&!x.completed)));
   await page.getByRole('button',{name:'بازگرداندن تغییر'}).click();
