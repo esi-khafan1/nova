@@ -16,7 +16,10 @@ const clean = (v: FormDataEntryValue | null, max = 500) =>
     .slice(0, max);
 export async function signOut() {
   const s = await createClient();
-  await s.auth.signOut();
+  // Local: sign out this browser only. The default (global) also ended the user's
+  // sessions on every other device, so a student pressing خروج on a phone was
+  // thrown out of the laptop running the timer (2026-12-31, ~27 global sign-outs a day).
+  await s.auth.signOut({ scope: "local" });
   redirect("/");
 }
 export async function updateStudentProfile(fd: FormData) {
