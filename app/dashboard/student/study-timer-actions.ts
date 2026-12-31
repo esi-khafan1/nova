@@ -14,7 +14,8 @@ const OFFLINE = { ok: false, error: "offline" } as const;
 async function student() {
   const { unreachable } = await getRequestUser();
   if (unreachable) return null;
-  return requireProfile(["student"]);
+  // Free timer, focus and wake time for every student, active or not (migration 294).
+  return requireProfile(["student"], true);
 }
 
 function failure(code: string | undefined): TimerResult<never> {
