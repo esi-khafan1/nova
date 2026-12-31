@@ -15,10 +15,17 @@ export function useExtendableExams(studentId: string | undefined): { exams: Exte
     if (!studentId) return;
     let alive = true;
     void (async () => {
-      const { data, error } = await createClient().rpc("counselor_student_exam_history", { target_student_id: studentId, page_offset: 0, page_size: 40 });
-      if (!alive || error || !Array.isArray(data)) return;
+      // The RPC serves at most 6 rows per page; read pages until a short one (cap 10 pages).
+      const supabase = createClient();
+      const rows: HistoryRow[] = [];
+      for (let page = 0; page < 10; page++) {
+        const { data, error } = await supabase.rpc("counselor_student_exam_history", { target_student_id: studentId, page_offset: page * 6, page_size: 6 });
+        if (!alive || error || !Array.isArray(data)) return;
+        rows.push(...(data as HistoryRow[]));
+        if (data.length < 6) break;
+      }
       const next: ExtendableExams = {};
-      for (const row of data as HistoryRow[]) {
+      for (const row of rows) {
         if (row.attempt_id || !row.can_extend) continue;
         next[row.exam_id] = row.extension_id && row.extension_starts_at && row.extension_ends_at ? { starts_at: row.extension_starts_at, ends_at: row.extension_ends_at } : null;
       }
