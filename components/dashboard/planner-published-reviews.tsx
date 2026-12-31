@@ -15,7 +15,12 @@ export function PlannerPublishedReviews({studentId,weekStart,canToggle,includeSp
   void (async()=>{try{const client=createClient({planner:true});const [legacy,spaced]=await Promise.all([
    client.rpc('planner_review_today_v2',{target_student_id:studentId}),
    includeSpaced?client.rpc('planner_spaced_reviews_week',{target_student_id:studentId,target_week_start:weekStart}):Promise.resolve({data:[],error:null})
-  ]);if(legacy.error||spaced.error)throw legacy.error||spaced.error;
+  ]);
+  // 42501: the service is not active yet (new or unpaid student). Such a student
+  // simply has no reviews, exactly like a newly activated one; not an error.
+  const notAvailable=(e:unknown)=>Boolean(e&&typeof e==='object'&&'code' in e&&(e as {code?:unknown}).code==='42501');
+  if(notAvailable(legacy.error)&&(!spaced.error||notAvailable(spaced.error))){if(!cancelled)setRows([]);return;}
+  if(legacy.error||spaced.error)throw legacy.error||spaced.error;
   const parsed:Row[]=[...parseTodayReviews(legacy.data).map(r=>({...r,source:'legacy' as const})),...parseSpacedReviews(spaced.data).filter(r=>r.date===weekStart).map(r=>({...r,source:'spaced' as const}))];if(!cancelled)setRows(parsed);
   }catch{if(!cancelled)setError('دریافت مرورهای امروز انجام نشد؛ دوباره تلاش کن.')}})();
   return()=>{cancelled=true};
