@@ -52,3 +52,7 @@
   /* The right-hand mobile card must also open toward the grid interior. */
   .slot:nth-child(odd) .menu{inset-inline-end:auto;inset-inline-start:0}
 }
+/* Ticked by the student: a check in the menu's place and colour (2026-12-31). */
+.doneMark{display:flex;align-items:center;justify-content:center;pointer-events:none;cursor:default}
+.doneMark i{position:relative;display:block;width:16px;height:16px}
+.doneMark i::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #496b87;border-width:0 2px 2px 0;transform:rotate(45deg)}

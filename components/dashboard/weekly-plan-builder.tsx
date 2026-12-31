@@ -24,7 +24,6 @@ import { normalizeReviewKind } from "@/lib/planner-review-settings";
 import { usePlannerSpacedReviews } from "@/components/dashboard/use-planner-spaced-reviews";
 import { usePlannerWorkingCopy } from "@/components/dashboard/use-planner-working-copy";
 import { CounselorWakeStrip } from "@/components/dashboard/counselor-wake-strip";
-import { ExamExtensionBoxFields, readExamExtension } from "@/components/dashboard/exam-extension-box-fields";
 import { plannerGridToItems, plannerItemsToGrid, type PlannerTopic } from "@/lib/planner-grid";
 import {
   activityTypes,
@@ -916,9 +915,8 @@ export function WeeklyPlanBuilder({
                             </label>}
                           </>
                         )}
-                        {item.activityType === "exam" && (privateDrafts && !item.linkedExamId
-                          ? <ExamExtensionBoxFields studentId={student.student_id} boxDate={dayIso(weekStart, item.dayOfWeek)} extra={item.extra} onChange={extra => updateItem(item.key, "extra", extra)} />
-                          : <p className="plan-exam-box-status" role="status">
+                        {item.activityType === "exam" && (
+                          <p className="plan-exam-box-status" role="status">
                             {item.linkedExamId
                               ? "این باکس آزمون برای طراح آزمون ارسال شده و آزمون به آن متصل است؛ دانش‌آموز از داخل برنامه وارد آزمون می‌شود."
                               : "این باکس با روز و درس برای طراح آزمون ارسال می‌شود تا آزمون مناسب آن ساخته شود."}
@@ -949,7 +947,7 @@ export function WeeklyPlanBuilder({
                         </>}
                         {privateDrafts && item.subject && ![externalSimulationActivity,makeupActivity].includes(item.activityType) && <PlannerReviewSettings subject={item.subject} grade={itemGrade(item)} field={student.study_field??null} extra={item.extra} onChange={extra=>updateItem(item.key,'extra',extra)}/>}
                         {privateDrafts && item.activityType!==makeupActivity && item.activityType!==externalSimulationActivity && !isMultiChapterReview(item.chapter,item.activityType) && <div className="plan-field-topics"><PlannerTopicEditor key={`${item.key}:${item.subject}:${item.chapter}`} topics={item.topics??[]} onChange={topics=>updateItem(item.key,'topics',topics)} selection={{studentId:student.student_id,field:itemGrade(item)===9?'all':student.study_field??'all',grade:itemGrade(item),track:item.preparationTrack,subject:item.subject,chapter:item.chapter,weekStart,date:dayIso(weekStart,item.dayOfWeek),order:index*2+1,uses:items.map((other)=>({studentId:student.student_id,subject:other.subject,grade:itemGrade(other),chapter:other.chapter,date:dayIso(weekStart,other.dayOfWeek),order:items.filter(x=>x.dayOfWeek===other.dayOfWeek).findIndex(x=>x.key===other.key)*2,topicIds:(other.topics??[]).flatMap(topic=>topic.bankId?[topic.bankId]:[])}))}}/></div>}
-                        {item.activityType !== makeupActivity && !(item.activityType === "exam" && readExamExtension(item.extra)) && <label className="plan-details">
+                        {item.activityType !== makeupActivity && <label className="plan-details">
                           {item.activityType==="exam"?"راهنمای طراح آزمون (فقط برای طراح)":"توضیح تکمیلی"}
                           <input
                             value={item.details}
