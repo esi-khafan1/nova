@@ -9,6 +9,7 @@ import { formatPersianFullDate, formatPersianWeekRange, formatPersianWeekday, pa
 import { saveCurrentWeeklyPlan, saveWeeklyPlan } from "@/app/dashboard/actions";
 import { PersianDatePicker } from "@/components/dashboard/persian-date-picker";
 import { PlannerWeekGrid } from "@/components/dashboard/planner-week-grid";
+import { useExtendableExams } from "@/lib/use-extendable-exams";
 import { PlannerAnalysis } from "@/components/dashboard/planner-insights";
 import { PlannerPublishedReviews } from "@/components/dashboard/planner-published-reviews";
 import { PlannerWeekTemplates } from "@/components/dashboard/planner-week-templates";
@@ -256,6 +257,7 @@ export function WeeklyPlanBuilder({
   ]);
 
   const student = students[studentIndex] ?? students[0];
+  const extendableExams = useExtendableExams(student?.student_id);
   const [saveResult, saveCurrentAction, savingCurrent] = useActionState(saveCurrentWeeklyPlan, null);
   const [saveNotice, setSaveNotice] = useState<SaveNotice | null>(() =>
     initialPlan && initialPlan.id === initialPlanId && initialPlan.student_id === initialStudentId && initialPlan.week_start === initialWeekStart &&
@@ -602,6 +604,9 @@ export function WeeklyPlanBuilder({
         selectedKey={editor?.kind === "item" ? editor.key : null}
         onEditRoutine={day => setEditor({kind:"routine", day})}
         onEdit={item => focusPlanItem(item.key)}
+        extendable={extendableExams.exams}
+        studentId={student.student_id}
+        onExtended={extendableExams.reload}
         onAdd={day => {
           const item = newStudentItem(day, undefined, student.grade);
           setSaveNotice(null);

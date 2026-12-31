@@ -56,3 +56,9 @@
 .doneMark{display:flex;align-items:center;justify-content:center;pointer-events:none;cursor:default}
 .doneMark i{position:relative;display:block;width:16px;height:16px}
 .doneMark i::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #496b87;border-width:0 2px 2px 0;transform:rotate(45deg)}
+/* Missed exam: a «تمدید آزمون» button in the menu's place, in the ⋮ colour; opens the extension form (2026-12-31). */
+.extendTrigger{min-height:24px;min-width:0;bottom:4px;padding:1px 8px;border:1px solid #cbddeb;border-radius:6px;background:#fff;font-size:12px;font-weight:700;line-height:1.8;white-space:nowrap}
+.extendMenu{position:absolute;inset-inline-start:0;top:calc(100% + 4px);z-index:6;width:min(340px,86vw);background:#fff;border:1px solid #cbddeb;border-radius:8px;box-shadow:0 6px 20px #193c5b25;padding:10px}
+.extendMenu :global(.exam-extension-form){display:grid;grid-template-columns:1fr;gap:10px}
+.slot:has(.extendMenu){z-index:6}
+.day:nth-child(n+5) .extendMenu{inset-inline-start:auto;inset-inline-end:0}

@@ -58,3 +58,32 @@ export async function cancelExamExtension(formData: FormData) {
   revalidatePath(`/dashboard/student/exams/${examId}`);
   backToHistory(formData, "canceled");
 }
+
+/** Same as setExamExtension, for the weekly plan grid: returns instead of redirecting. */
+export async function setExamExtensionInline(examId: string, studentId: string, date: string, startTime: string, endTime: string): Promise<boolean> {
+  const { supabase } = await requireProfile(["counselor"]);
+  const window = parseExamStartWindow(date, startTime, endTime);
+  if (!uuidPattern.test(examId) || !uuidPattern.test(studentId) || !window) return false;
+  const { error } = await supabase.rpc("counselor_set_exam_extension", {
+    target_exam_id: examId, target_student_id: studentId,
+    target_starts_at: window.start.toISOString(), target_ends_at: window.end.toISOString(),
+  });
+  if (error) return false;
+  revalidatePath("/dashboard/counselor/exams");
+  revalidatePath("/dashboard/student");
+  revalidatePath("/dashboard/student/exams");
+  revalidatePath(`/dashboard/student/exams/${examId}`);
+  return true;
+}
+
+export async function cancelExamExtensionInline(examId: string, studentId: string): Promise<boolean> {
+  const { supabase } = await requireProfile(["counselor"]);
+  if (!uuidPattern.test(examId) || !uuidPattern.test(studentId)) return false;
+  const { error } = await supabase.rpc("counselor_cancel_exam_extension", { target_exam_id: examId, target_student_id: studentId });
+  if (error) return false;
+  revalidatePath("/dashboard/counselor/exams");
+  revalidatePath("/dashboard/student");
+  revalidatePath("/dashboard/student/exams");
+  revalidatePath(`/dashboard/student/exams/${examId}`);
+  return true;
+}

@@ -9,6 +9,10 @@ import type { SpacedReview } from "@/lib/planner-spaced-reviews";
 import { dayIso, tehranToday } from "@/lib/student-planning";
 import { activityTypes } from "@/lib/study-catalog";
 import styles from "./planner-week-grid.module.css";
+import { ExamExtensionForm } from "./exam-extension-form";
+
+/** Missed exams this student can still get an extension for, by exam id (value: the current extension). */
+export type ExtendableExams = Record<string, {starts_at: string; ends_at: string} | null>;
 
 type Props<T extends PlannerBlock> = {
   weekStart: string;
@@ -23,6 +27,9 @@ type Props<T extends PlannerBlock> = {
   routines?: Array<{subject: string; details: string; secondSubject?: string; secondDetails?: string; durationMinutes?:number|null;secondDurationMinutes?:number|null}>;
   onEditRoutine?: (day: number) => void;
   selectedKey?: string | null;
+  extendable?: ExtendableExams;
+  studentId?: string;
+  onExtended?: () => void;
 };
 
 function subjectColor(subject: string) {
@@ -52,7 +59,7 @@ function locate(grid: PlannerGrid, key: string): GridPosition | null {
 }
 
 /** A controlled editor surface; persistence and authorization remain with its caller. */
-export function PlannerWeekGrid<T extends PlannerBlock>({weekStart, grid, lockedDays, onChange, onEdit, onAdd, routines, onEditRoutine, selectedKey, reviews=[], reviewPending=false, onDeleteReview}: Props<T>) {
+export function PlannerWeekGrid<T extends PlannerBlock>({weekStart, grid, lockedDays, onChange, onEdit, onAdd, routines, onEditRoutine, selectedKey, reviews=[], reviewPending=false, onDeleteReview, extendable={}, studentId="", onExtended}: Props<T>) {
   const [selected, setSelected] = useState<string | null>(null);
   const [mobileDay, setMobileDay] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
@@ -174,8 +181,15 @@ export function PlannerWeekGrid<T extends PlannerBlock>({weekStart, grid, locked
               </button>
               {/* Ticked by the student: a check where the menu was, no menu (owner, 2026-12-31). */}
               {block.completed && <span className={`${styles.menuTrigger} ${styles.doneMark}`} role="img" aria-label="انجام‌شده"><i /></span>}
-              {!block.completed && <button type="button" className={styles.menuTrigger} aria-label={`گزینه‌های ${block.subject || "باکس"}`} aria-expanded={menu===block.key} onClick={()=>{setSelected(block.key);setMenu(menu===block.key?null:block.key)}}>⋮</button>}
-              {menu===block.key && !block.completed && <div className={styles.menu}>
+              {/* Missed exam: extension in the menu's place (owner, 2026-12-31). */}
+              {!block.completed && block.linkedExamId && studentId && block.linkedExamId in extendable && <>
+                <button type="button" className={`${styles.menuTrigger} ${styles.extendTrigger}`} aria-expanded={menu===block.key} onClick={()=>{setSelected(block.key);setMenu(menu===block.key?null:block.key)}}>تمدید آزمون</button>
+                {menu===block.key && <div className={styles.extendMenu}>
+                  <ExamExtensionForm examId={block.linkedExamId} studentId={studentId} page={1} extension={extendable[block.linkedExamId]} inline={{onDone:()=>{setMenu(null);onExtended?.();}}} />
+                </div>}
+              </>}
+              {!block.completed && !(block.linkedExamId && studentId && block.linkedExamId in extendable) && <button type="button" className={styles.menuTrigger} aria-label={`گزینه‌های ${block.subject || "باکس"}`} aria-expanded={menu===block.key} onClick={()=>{setSelected(block.key);setMenu(menu===block.key?null:block.key)}}>⋮</button>}
+              {menu===block.key && !block.completed && !(block.linkedExamId && studentId && block.linkedExamId in extendable) && <div className={styles.menu}>
                 <button type="button" onClick={()=>{setSelected(block.key);setMenu(null);onEdit(block)}}>ویرایش</button>
                 <button type="button" onClick={()=>{setClipboard(block);setMenu(null);setMessage("باکس کپی شد.")}}>کپی</button>
                 {clipboard&&!lockedDays[dayIndex]&&<button type="button" onClick={()=>insertCopy(clipboard,dayIndex,index+1)}>چسباندن</button>}
