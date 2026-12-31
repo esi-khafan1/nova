@@ -16,6 +16,11 @@ const tehranDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
+function planDay(weekStart: string, dayOfWeek: number) {
+  const time = Date.parse(`${weekStart}T00:00:00Z`) + dayOfWeek * 86400000;
+  return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : "";
+}
+
 export function examPlanDay(startsAt: string) {
   const date = new Date(startsAt);
   if (Number.isNaN(date.getTime())) return "";
@@ -28,8 +33,15 @@ export function examPlanDay(startsAt: string) {
  * An extended exam still needs its own box on the extension day, even when it
  * was originally linked to a counselor exam box. */
 export function standalonePlanExams(exams: StudentPlanExam[], plans: StudyPlan[]) {
-  const linked = new Set(plans.flatMap(plan => plan.weekly_plan_items
+  const boxes = plans.flatMap(plan => plan.weekly_plan_items
     .filter(item => item.activity_type === "exam" && item.linked_exam_id)
-    .map(item => item.linked_exam_id)));
-  return exams.filter(exam => (!linked.has(exam.id) || exam.extended) && Boolean(examPlanDay(exam.starts_at)));
+    .map(item => ({ examId: item.linked_exam_id as string, day: planDay(plan.week_start, item.day_of_week) })));
+  const linked = new Set(boxes.map(box => box.examId));
+  // An «تمدید آزمون قبلی» box (migration 291) already shows the extended exam on its own day.
+  const linkedOnDay = new Set(boxes.map(box => `${box.examId}@${box.day}`));
+  return exams.filter(exam => {
+    const day = examPlanDay(exam.starts_at);
+    if (!day) return false;
+    return exam.extended ? !linkedOnDay.has(`${exam.id}@${day}`) : !linked.has(exam.id);
+  });
 }

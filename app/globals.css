@@ -8853,3 +8853,12 @@ main .feature-card:before {
 .budget-student-row > div { display: grid; gap: 4px; min-width: 0; }
 .budget-student-row span { color: var(--muted); font-size: 13px; }
 .budget-student-row .button { flex-shrink: 0; }
+
+/* Exam box: new exam or extension of a missed exam (migration 291) */
+.plan-exam-extension { display: grid; gap: 10px; grid-column: 1 / -1; }
+.plan-exam-mode { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.plan-exam-mode button { border: 0; background: var(--white); color: inherit; font: inherit; padding: 9px 8px; cursor: pointer; }
+.plan-exam-mode button[aria-pressed="true"] { background: var(--primary); color: #fff; font-weight: 700; }
+.plan-exam-extension label { display: grid; gap: 6px; }
+.plan-exam-extension-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .plan-exam-extension-times { grid-template-columns: 1fr; } }
