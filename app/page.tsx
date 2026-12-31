@@ -155,6 +155,26 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               </span>
               <span className="follow-cta">{socialTheme ? "رفتن به کانال ←" : "دنبال کردن ←"}</span>
             </a>
+            <a
+              className="social-card tg tg-academy"
+              href="https://t.me/academykonkorNOVA"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span className="icon-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m20.7 4.2-3 15c-.2 1.1-.9 1.4-1.8.9l-4.6-3.4-2.2 2.1c-.2.2-.5.5-1 .5l.3-4.7 8.6-7.8c.4-.3-.1-.5-.6-.2L5.8 13.3l-4.6-1.4c-1-.3-1-1 .2-1.5l17.9-6.9c.8-.3 1.6.2 1.4.7Z" />
+                </svg>
+              </span>
+              <span className="text">
+                <strong>کانال آکادمی نووا</strong>
+                <small>
+                  مرجع آموزش و مهارت‌آموزی کنکور — آموزش اصولی و هدفمند،
+                  استراتژی مطالعه و مهارت‌های سبک زندگی.
+                </small>
+              </span>
+              <span className="follow-cta">{socialTheme ? "رفتن به کانال ←" : "دنبال کردن ←"}</span>
+            </a>
           </div>
         </div>
       </section>

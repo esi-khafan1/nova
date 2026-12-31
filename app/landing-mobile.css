@@ -96,6 +96,8 @@
     padding: 16px 12px;
     gap: 12px;
   }
+  /* Institute channel (third card): full row under YouTube + Telegram. */
+  .landing-v2d .social-section.social-preview .social-card.tg-academy { grid-column: 1 / -1; }
   .landing-v2d .social-section .social-card .icon-box { width: 44px; height: 44px; }
   .landing-v2d .social-section .social-card .text { min-width: 0; flex: 1; }
   .landing-v2d .social-section .social-card .text strong { font-size: 17px; line-height: 1.7; margin-bottom: 8px; }
