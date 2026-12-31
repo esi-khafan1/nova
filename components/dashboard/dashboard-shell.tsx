@@ -104,6 +104,11 @@ export function DashboardShell({
     ...(role === "counselor"
       ? [
           {
+            href: "/dashboard/counselor/budget",
+            label: "بودجه‌بندی سالانه",
+            icon: "plan" as const,
+          },
+          {
             href: "/dashboard/counselor/exams",
             label: "کارنامه‌های آزمون",
             icon: "exam" as const,

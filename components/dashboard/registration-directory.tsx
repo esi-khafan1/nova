@@ -24,6 +24,7 @@ import { AdminFinalCoursePicker } from "@/components/dashboard/admin-final-cours
 import { CourseChangeSubmitButton } from "@/components/dashboard/course-change-submit-button";
 import { RequiredFieldsForm } from "@/components/dashboard/required-fields-form";
 import { RegistrationManagementButton } from "@/components/dashboard/registration-management-button";
+import { ReviewRow } from "@/components/dashboard/review-row";
 import "@/app/registration.css";
 
 export async function RegistrationDirectory({
@@ -154,7 +155,11 @@ export async function RegistrationDirectory({
                 const reviewPlanCount = row.review_plan_count;
 
                 return (
-                  <tr key={row.student_id} className={priorityReceipt ? "registration-priority-row" : hasReceipt ? "registration-receipt-row" : "registration-ordinary-row"}>
+                  <ReviewRow key={row.student_id} review={reviewOnly} rowClassName={priorityReceipt ? "registration-priority-row" : hasReceipt ? "registration-receipt-row" : "registration-ordinary-row"} summary={<>
+                    <strong>{row.full_name || "نام ثبت نشده"}</strong>
+                    <small>{[row.grade ? `پایه ${row.grade.toLocaleString("fa-IR")}` : "", row.study_field ? studyFieldLabels[row.study_field] : "", `مشاور: ${row.counselor_name || counselors.find((counselor) => counselor.id === row.counselor_id)?.full_name || "—"}`].filter(Boolean).join(" · ")}</small>
+                    <LastPlanDates weekStart={row.last_plan_week_start} savedAt={row.last_plan_saved_at} />
+                  </>}>
                     <td data-label="دانش‌آموز و تماس"><div className="registration-cell-content">
                       <strong>{row.full_name || "نام ثبت نشده"}</strong>
                       {priorityReceipt && <small className="registration-priority-label">اولویت بررسی · فیش ارسال شده</small>}
@@ -414,7 +419,7 @@ export async function RegistrationDirectory({
                         </small>
                       )}
                     </div></td>
-                  </tr>
+                  </ReviewRow>
                 );
               })}
             </tbody>

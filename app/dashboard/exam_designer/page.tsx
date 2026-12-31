@@ -11,16 +11,18 @@ import { examSaveErrorMessage } from "@/lib/exam-save-errors";
 import { formatExamSchedule } from "@/lib/exams";
 export default async function ExamDesignerPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
  const {supabase,profile}=await requireProfile(["exam_designer"]);const params=await searchParams;
- const [{data:exams,error},{data:boxesData,error:boxesError},{data:notesData,error:notesError},{data:tagsData}]=await Promise.all([
+ const [{data:exams,error},{data:boxesData,error:boxesError},{data:notesData,error:notesError},{data:tagsData},{data:studentsData}]=await Promise.all([
   supabase.from("exams").select("id,title,description,status,starts_at,duration_minutes,archive_level,archive_topics,archive_note,exam_booklets(title,sort_order,subject_ranges)").eq("counselor_id",profile.id).order("created_at",{ascending:false}),
   supabase.rpc("designer_exam_boxes"),
   supabase.rpc("designer_exam_box_notes"),
   supabase.rpc("designer_exam_archive_tags"),
+  supabase.rpc("designer_exam_box_students"),
  ]);
  const tagsByExam=new Map<string,DesignerExamTag[]>();
  for(const row of (Array.isArray(tagsData)?tagsData:[]) as ({exam_id:string}&DesignerExamTag)[]){const list=tagsByExam.get(row.exam_id)??[];list.push({subject:row.subject,chapter:row.chapter});tagsByExam.set(row.exam_id,list);}
  const notes=new Map(((notesData??[]) as {item_id:string;note:string}[]).map(row=>[row.item_id,row.note]));
- const boxes=((Array.isArray(boxesData)?boxesData:[]) as ExamBox[]).map(box=>({...box,note:notes.get(box.item_id)??null}));
+ const studentInfo=new Map(((Array.isArray(studentsData)?studentsData:[]) as {item_id:string;grade:number|null;study_field:string|null}[]).map(row=>[row.item_id,row]));
+ const boxes=((Array.isArray(boxesData)?boxesData:[]) as ExamBox[]).map(box=>({...box,note:notes.get(box.item_id)??null,grade:studentInfo.get(box.item_id)?.grade??null,study_field:studentInfo.get(box.item_id)?.study_field??null}));
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
  const copyId=params.copy&&uuid.test(params.copy)?params.copy:null;
  let copyInitial:ExamBuilderInitial|undefined; let copyTitle:string|undefined; let takenIds:string[]=[]; let copyError=false;

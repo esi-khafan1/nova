@@ -8,6 +8,7 @@ const items = [
   { label: "آزمون‌های من", href: "/dashboard/student/exams", icon: "exam", private: true },
   { label: "جزوه‌های من", href: "/dashboard/student/biology-notes", icon: "notes", private: true },
   { label: "برنامه هفتگی", href: "/dashboard/student", icon: "week", private: true },
+  { label: "بودجه‌بندی سالانه", href: "/dashboard/student#study-budget", icon: "notes", private: true },
   { label: "دریافت برنامه روزانه", href: "/dashboard/student#daily-plan", icon: "day", private: true },
   { label: "سوالات متداول", href: "/faq", icon: "help", private: false },
   { label: "درباره ما", href: "/about", icon: "about", private: false },
@@ -39,7 +40,7 @@ function MenuBars({ open, enter = false }: { open: boolean; enter?: boolean }) {
   </>;
 }
 
-const counselorItems = [{label:"نمای کلی",href:"/dashboard/counselor",icon:"about",private:true},{label:"دانش‌آموزان و گزارش‌ها",href:"/dashboard/counselor/students",icon:"day",private:true},{label:"برنامه‌های هفتگی",href:"/dashboard/counselor/plans",icon:"week",private:true},{label:"آزمون‌ها",href:"/dashboard/counselor/exams",icon:"exam",private:true},{label:"استودیوی محتوا",href:"/dashboard/counselor/content",icon:"exam",private:true},{label:"اخبار کنکور",href:"/dashboard/counselor/news",icon:"exam",private:true},{label:"پادکست‌ها",href:"/dashboard/counselor/podcasts",icon:"about",private:true},{label:"مشاهده سایت",href:"/",icon:"about",private:false}];
+const counselorItems = [{label:"نمای کلی",href:"/dashboard/counselor",icon:"about",private:true},{label:"دانش‌آموزان و گزارش‌ها",href:"/dashboard/counselor/students",icon:"day",private:true},{label:"برنامه‌های هفتگی",href:"/dashboard/counselor/plans",icon:"week",private:true},{label:"بودجه‌بندی سالانه",href:"/dashboard/counselor/budget",icon:"notes",private:true},{label:"آزمون‌ها",href:"/dashboard/counselor/exams",icon:"exam",private:true},{label:"استودیوی محتوا",href:"/dashboard/counselor/content",icon:"exam",private:true},{label:"اخبار کنکور",href:"/dashboard/counselor/news",icon:"exam",private:true},{label:"پادکست‌ها",href:"/dashboard/counselor/podcasts",icon:"about",private:true},{label:"مشاهده سایت",href:"/",icon:"about",private:false}];
 
 const examDesignerItems = [
   { label: "نمای کلی", href: "/dashboard/exam_designer", icon: "exam", private: true },

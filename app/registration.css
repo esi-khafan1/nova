@@ -116,3 +116,12 @@
 .registration-directory .renewal-followup-options button[aria-pressed=true]{border-color:#1e5faf;background:#1e5faf;color:#fff;font-weight:700;cursor:default;opacity:1}
 .registration-directory .renewal-followup small{font-size:11px;color:#496582;line-height:1.7}
 @media(max-width:700px){.registration-directory .renewal-followup{min-width:0}}
+.registration-directory tbody tr.review-summary-row{display:block;width:100%;border-color:#c8daff;background:#fff}
+.registration-directory tbody tr.review-summary-row.is-open{border-color:#235eb0;margin-bottom:0}
+.registration-directory tbody tr.review-summary-row td{display:block;padding:0}
+.registration-directory .review-summary-button{display:flex;width:100%;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 16px;border:0;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.registration-directory .review-summary-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.registration-directory .review-summary-info strong{font-size:14px}
+.registration-directory .review-summary-toggle{flex-shrink:0;color:#235eb0;font-weight:700;font-size:12px}
+.registration-directory tbody tr.review-detail-row[hidden]{display:none}
+.registration-directory tbody tr.review-detail-row{margin-top:0}

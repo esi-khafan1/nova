@@ -3,6 +3,15 @@
 import { useMemo, useState } from "react";
 import { toPersianDigits } from "@/lib/persian-date";
 import { boxLabel, type ExamBox } from "@/lib/exam-boxes";
+import { studyFieldLabels, type StudyField } from "@/lib/study-catalog";
+
+function studentClass(box: ExamBox) {
+  const parts: string[] = [];
+  if (box.grade) parts.push(`پایه ${toPersianDigits(box.grade)}`);
+  const field = box.study_field ? studyFieldLabels[box.study_field as StudyField] : undefined;
+  if (field) parts.push(field);
+  return parts.join(" · ");
+}
 
 export function ExamBoxPicker({
   boxes,
@@ -27,7 +36,7 @@ export function ExamBoxPicker({
       .map(({ box }) => box);
     if (!needle) return ordered;
     return ordered.filter((box) =>
-      `${box.student_name} ${box.subject} ${box.chapter ?? ""} ${boxLabel(box)}`
+      `${box.student_name} ${studentClass(box)} ${box.subject} ${box.chapter ?? ""} ${boxLabel(box)}`
         .toLocaleLowerCase("fa")
         .includes(needle),
     );
@@ -94,6 +103,7 @@ export function ExamBoxPicker({
                 />
                 <span className="exam-box-row-info">
                   <strong>{box.student_name}</strong>
+                  {studentClass(box) && <span className="exam-box-student-class">{studentClass(box)}</span>}
                   <span>{boxLabel(box)}</span>
                   <span>
                     {box.subject}

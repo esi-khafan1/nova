@@ -17,6 +17,8 @@ export type ExamBox = {
   subject: string;
   chapter: string | null;
   note?: string | null;
+  grade?: number | null;
+  study_field?: string | null;
   duration_minutes: number;
   linked_exam_id: string | null;
   linked_exam_title: string | null;

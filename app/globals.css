@@ -8846,3 +8846,10 @@ main .feature-card:before {
     overflow-wrap: anywhere;
   }
 }
+
+/* Counselor annual budget picker (2026-12-31) */
+.budget-student-list { display: grid; gap: 10px; }
+.budget-student-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+.budget-student-row > div { display: grid; gap: 4px; min-width: 0; }
+.budget-student-row span { color: var(--muted); font-size: 13px; }
+.budget-student-row .button { flex-shrink: 0; }
