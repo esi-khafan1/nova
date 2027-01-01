@@ -28,7 +28,10 @@ export function makeHandler({createClient,env,fetch,crypto}) {
   const session=jwtSession(auth);
   if(!/^Bearer /i.test(auth)||!session)return json(401,{error:'ابتدا وارد حساب شو.'});
   const url=env('SUPABASE_URL'), anon=env('SUPABASE_ANON_KEY'), service=env('SUPABASE_SERVICE_ROLE_KEY'), emailKey=env('NOVA_ADMIN_OTP_RESEND_API_KEY');
-  if(!url||!anon||!service||!emailKey)return json(503,{error:'امکان ارسال یا تأیید کد فعال نیست.'});
+  // Inside Iran the code goes by SMS (Melipayamak) to the superadmin phone; Resend e-mail is the fallback.
+  const smsPhone=/^09\d{9}$/.test(env('NOVA_ADMIN_OTP_PHONE')??'')?env('NOVA_ADMIN_OTP_PHONE'):null, smsUser=env('MELIPAYAMAK_USERNAME'), smsKey=env('MELIPAYAMAK_API_KEY');
+  const useSms=Boolean(smsPhone&&smsUser&&smsKey);
+  if(!url||!anon||!service||(!emailKey&&!useSms))return json(503,{error:'امکان ارسال یا تأیید کد فعال نیست.'});
   try {
    const reader=req.body?.getReader(); if(!reader)return json(400,{error:'درخواست نامعتبر است.'});
    const chunks=[];let size=0;
@@ -52,7 +55,12 @@ export function makeHandler({createClient,env,fetch,crypto}) {
     });
     if(error||!ok)return json(400,{error:'درخواست ثبت نشد؛ وضعیت حساب را بررسی کن یا کمی بعد تلاش کن.'});
     const labels={create:'ساخت حساب و اجازه ورود',password:'تغییر رمز',confirm:'تأیید دستی شماره',password_confirm:'تغییر رمز و تأیید دستی شماره'};
-    const response=await fetch('https://api.resend.com/emails',{
+    const response=useSms
+     ? await fetch('https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber',{
+        method:'POST',redirect:'error',headers:{'content-type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({username:smsUser,password:smsKey,text:code,to:smsPhone,bodyId:'566954'}),
+        signal:AbortSignal.timeout(10000)})
+     : await fetch('https://api.resend.com/emails',{
      method:'POST',headers:{authorization:`Bearer ${emailKey}`,'content-type':'application/json'},
      body:JSON.stringify({from:'Nova Security <security@auth.nova-academy.ir>',to:[user.email],subject:'کد تأیید عملیات حساس نووا',
        text:`عملیات: ${labels[body.action]}\nشماره با چهار رقم پایانی: ${body.phone.slice(-4)}\nکد تأیید: ${code}\nاین کد فقط برای همین درخواست و به مدت پنج دقیقه معتبر است. اگر درخواست متعلق به شما نیست، آن را وارد نکنید.`})
