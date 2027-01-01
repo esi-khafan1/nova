@@ -2,7 +2,6 @@
 // or reviewed renewal, the student and counselor see the renewal cue.
 // Keep in sync with private.student_renewal_state (migration renewal_prompt.sql).
 export const RENEWAL_PLAN_THRESHOLD = 4;
-export const RENEWAL_DISCOUNT_CODE = "TAMDID";
 export type RenewalState = "ok" | "due" | "pending" | "renewed";
 export type RenewalStatus = { plans_since: number; state: RenewalState };
 
