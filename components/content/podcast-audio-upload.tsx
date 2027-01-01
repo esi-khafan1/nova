@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { upload } from "@imagekit/next";
+import { upload } from "@/lib/media-upload";
 import { isSafePodcastAudioUrl, validateAudioFile } from "@/lib/podcast-media";
 import "@/app/podcasts/podcasts.css";
 function getDuration(file: File): Promise<number> {
@@ -69,7 +69,7 @@ export function PodcastAudioUpload({
     try {
       const duration = await getDuration(file);
       if (ctrl.signal.aborted) throw new Error("بارگذاری لغو شد.");
-      const response = await fetch("/api/imagekit-auth?purpose=podcast-audio", {
+      const response = await fetch(`/api/imagekit-auth?purpose=podcast-audio&ext=${encodeURIComponent(file.name.split(".").pop() ?? "")}`, {
         cache: "no-store",
         signal: ctrl.signal,
       });
@@ -86,6 +86,8 @@ export function PodcastAudioUpload({
         expire: auth.expire,
         signature: auth.signature,
         publicKey: auth.publicKey,
+        signedUrl: auth.signedUrl,
+        publicUrl: auth.publicUrl,
         abortSignal: ctrl.signal,
         onProgress: (e) => {
           if (e.lengthComputable)

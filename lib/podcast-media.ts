@@ -32,18 +32,29 @@ export function isSafePodcastAudioUrl(value: string) {
     return true;
   try {
     const url = new URL(value);
-    const base = new URL(process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT ?? "");
-    const prefix = base.pathname.replace(/\/$/, "") + "/nova/podcasts/";
-    return (
-      url.protocol === "https:" &&
-      url.origin === base.origin &&
-      !url.username &&
-      !url.password &&
-      url.pathname.startsWith(prefix) &&
-      !url.hash &&
-      !url.search &&
-      value.length <= 2048
-    );
+    const bases = [
+      process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT ?? "",
+      `${(process.env.NEXT_PUBLIC_SUPABASE_URL || "https://api.nova-academy.ir").replace(/\/$/, "")}/storage/v1/object/public/media/2936832`,
+    ];
+    return bases.some((raw) => {
+      let base: URL;
+      try {
+        base = new URL(raw);
+      } catch {
+        return false;
+      }
+      const prefix = base.pathname.replace(/\/$/, "") + "/nova/podcasts/";
+      return (
+        url.protocol === "https:" &&
+        url.origin === base.origin &&
+        !url.username &&
+        !url.password &&
+        url.pathname.startsWith(prefix) &&
+        !url.hash &&
+        !url.search &&
+        value.length <= 2048
+      );
+    });
   } catch {
     return false;
   }

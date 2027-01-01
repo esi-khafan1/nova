@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { upload } from "@imagekit/next";
+import { upload } from "@/lib/media-upload";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -260,7 +260,7 @@ export function ContentEditorForm({
 
     setUploading(true);
     try {
-      const authResponse = await fetch("/api/imagekit-auth", {
+      const authResponse = await fetch(`/api/imagekit-auth?ext=${encodeURIComponent(file.name.split(".").pop() ?? "")}`, {
         cache: "no-store",
       });
       if (!authResponse.ok) {
@@ -268,6 +268,8 @@ export function ContentEditorForm({
         throw new Error(data.error ?? "دسترسی آپلود آماده نیست.");
       }
       const auth = (await authResponse.json()) as {
+        signedUrl?: string;
+        publicUrl?: string;
         token: string;
         expire: number;
         signature: string;
@@ -283,6 +285,8 @@ export function ContentEditorForm({
         expire: auth.expire,
         signature: auth.signature,
         publicKey: auth.publicKey,
+        signedUrl: auth.signedUrl,
+        publicUrl: auth.publicUrl,
       });
       if (!result.url) throw new Error("نشانی تصویر دریافت نشد.");
       editor

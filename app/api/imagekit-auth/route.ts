@@ -1,4 +1,4 @@
-import { getUploadAuthParams } from "@imagekit/next/server";
+import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,8 +29,35 @@ export async function GET(request: NextRequest) {
   }
   if (!allowed) return Response.json({ error: "برای این نوع آپلود دسترسی نداری." }, { status: 403 });
 
-  const publicKey = process.env.IMAGEKIT_PUBLIC_KEY;
-  const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
-  if (!publicKey || !privateKey) return Response.json({ error: "اتصال ImageKit هنوز کامل نشده است." }, { status: 503 });
-  return Response.json({ ...getUploadAuthParams({ publicKey, privateKey }), publicKey });
+  // Files live in Nova's own storage in Iran (bucket "media"), not ImageKit.
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const internal = (process.env.SUPABASE_INTERNAL_URL || "http://supa-jyr-service").replace(/\/$/, "");
+  const publicBase = (process.env.NEXT_PUBLIC_SUPABASE_URL || "https://api.nova-academy.ir").replace(/\/$/, "");
+  if (!serviceKey) return Response.json({ error: "فضای آپلود هنوز تنظیم نشده است." }, { status: 503 });
+  const folders: Record<string, string> = {
+    content: "nova/resources",
+    "podcast-audio": "nova/podcasts/audio",
+    "exam-question": "nova/exams/questions",
+    "exam-explanation": "nova/exams/explanations",
+    "exam-answer": "nova/exams/answers",
+  };
+  const rawExt = (request.nextUrl.searchParams.get("ext") || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+  const ext = rawExt ? `.${rawExt}` : "";
+  const path = `2936832/${folders[purpose]}/${randomUUID()}${ext}`;
+  const signed = await fetch(`${internal}/storage/v1/object/upload/sign/media/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey },
+    cache: "no-store",
+  }).catch(() => null);
+  if (!signed?.ok) return Response.json({ error: "فضای آپلود در دسترس نیست. کمی بعد دوباره امتحان کن." }, { status: 503 });
+  const { url } = (await signed.json()) as { url: string };
+  return Response.json({
+    signedUrl: `${publicBase}/storage/v1${url}`,
+    publicUrl: `${publicBase}/storage/v1/object/public/media/${path}`,
+    // Legacy fields kept so existing client checks stay satisfied.
+    token: "storage",
+    expire: Math.floor(Date.now() / 1000) + 7200,
+    signature: "storage",
+    publicKey: "storage",
+  });
 }

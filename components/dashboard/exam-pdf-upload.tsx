@@ -1,6 +1,6 @@
 "use client";
 
-import { upload } from "@imagekit/next";
+import { upload } from "@/lib/media-upload";
 import { useRef, useState } from "react";
 
 export function ExamPdfUpload({
@@ -32,7 +32,7 @@ export function ExamPdfUpload({
     }
     setUploading(true);
     try {
-      const response = await fetch(`/api/imagekit-auth?purpose=${purpose}`, {
+      const response = await fetch(`/api/imagekit-auth?purpose=${purpose}&ext=pdf`, {
         cache: "no-store",
       });
       const auth = (await response.json()) as {
@@ -40,6 +40,8 @@ export function ExamPdfUpload({
         expire?: number;
         signature?: string;
         publicKey?: string;
+        signedUrl?: string;
+        publicUrl?: string;
         error?: string;
       };
       if (!response.ok || !auth.token || !auth.expire || !auth.signature || !auth.publicKey) {
@@ -55,6 +57,8 @@ export function ExamPdfUpload({
         expire: auth.expire,
         signature: auth.signature,
         publicKey: auth.publicKey,
+        signedUrl: auth.signedUrl,
+        publicUrl: auth.publicUrl,
       });
       if (!result.url) throw new Error("نشانی فایل دریافت نشد.");
       onChange(result.url);
