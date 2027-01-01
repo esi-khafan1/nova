@@ -5,7 +5,8 @@
 // misbehaves (2027-01-01 outage). Browsers, cookie names and storage URLs still use
 // the public NEXT_PUBLIC_SUPABASE_URL; only the server's outgoing requests change.
 // If the internal address is unreachable (e.g. local dev), it falls back to the public URL.
-const DEFAULT_INTERNAL = "http://supa-yjj-service";
+// supa-jyr-service is supa's internal HTTP (port 80) service; supa-yjj-service is Postgres only.
+const DEFAULT_INTERNAL = "http://supa-jyr-service";
 
 function trimSlash(value: string | undefined): string {
   return (value ?? "").trim().replace(/\/+$/, "");
