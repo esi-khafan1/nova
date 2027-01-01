@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseServerFetch } from "@/lib/supabase/internal-fetch";
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -17,6 +18,7 @@ export async function middleware(request: NextRequest) {
     if (!request.cookies.getAll().some(({name}) => name === cookieName || name.startsWith(`${cookieName}.`))) return response;
   }
   const supabase = createServerClient(url, key, {
+    global: { fetch: supabaseServerFetch },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet) {

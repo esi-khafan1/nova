@@ -3,6 +3,7 @@ import {randomBytes} from "node:crypto";
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {getRequestUser} from "@/lib/supabase/request-auth";
+import {supabaseServerFetch} from "@/lib/supabase/internal-fetch";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const cookie="nova_support_session";
@@ -41,7 +42,7 @@ async function exchange(request:NextRequest,posting:boolean){
   if(staff&&posting&&!thread)throw Error('thread');
   const page=Number(request.nextUrl.searchParams.get("page")??0);
   if(!Number.isInteger(page)||page<0||page>100000)throw Error('page');
-  const client=user?supabase:createPublicClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const client=user?supabase:createPublicClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY??process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{global:{fetch:supabaseServerFetch},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   const result=staff?(thread?await supabase.rpc("support_agent_thread",{target_thread:thread,after_id:after,message_text:text}):await supabase.rpc("support_inbox",{needs_reply:request.nextUrl.searchParams.get("state")!=="answered",page_number:page})):
    await client.rpc("support_visitor",{visitor_token:token,after_id:after,message_text:text});
   let payload=result.data;

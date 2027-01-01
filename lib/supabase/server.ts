@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { supabaseServerFetch } from "@/lib/supabase/internal-fetch";
 
 // Request-scoped only; never share a session/client between requests.
 export const createClient = cache(async () => {
@@ -9,6 +10,7 @@ export const createClient = cache(async () => {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("Supabase environment variables are missing.");
   return createServerClient(url, key, {
+    global: { fetch: supabaseServerFetch },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll(cookiesToSet) {
