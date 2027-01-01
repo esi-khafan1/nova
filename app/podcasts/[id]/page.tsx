@@ -10,6 +10,7 @@ import {
   resourceTypeLabels,
 } from "@/lib/content";
 import { formatAudioDuration } from "@/lib/podcast-media";
+import { localMediaUrl } from "@/lib/legacy-media";
 type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getPublishedPodcast((await params).id);
@@ -39,7 +40,7 @@ export default async function PodcastPage({ params }: Props) {
             {formatPersianDate(p.published_at)}
           </time>
         </header>
-        <PodcastPlayer url={p.audio_url} title={p.title} />
+        <PodcastPlayer url={localMediaUrl(p.audio_url)} title={p.title} />
         {p.is_sample && (
           <p className="podcast-sample-notice">
             این قسمت نمونه با صدای مصنوعی و تصویرسازی اختصاصی هوش مصنوعی تهیه

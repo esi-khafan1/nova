@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ContentMark, ContentNode } from "@/lib/content";
+import { localMediaUrl } from "@/lib/legacy-media";
 
 function withMarks(content: ReactNode, marks: ContentMark[] = []) {
   return marks.reduce<ReactNode>((result, mark, index) => {
@@ -57,7 +58,7 @@ function renderNode(node: ContentNode, key: number | string): ReactNode {
       // eslint-disable-next-line @next/next/no-img-element
       <img
         key={key}
-        src={node.attrs.src}
+        src={localMediaUrl(node.attrs.src)}
         alt={typeof node.attrs.alt === "string" ? node.attrs.alt : ""}
         loading="lazy"
       />
